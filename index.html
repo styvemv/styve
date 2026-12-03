@@ -1508,8 +1508,8 @@
             </div>`;
 
             tbody.innerHTML = filtered.map(p => `
-                <tr class="hover:bg-slate-50 transition">
-                    <td class="p-4"><div class="flex items-center gap-3">${imageMarkup(p, 'w-12 h-12 shrink-0')}<div class="min-w-0"><div class="font-bold text-slate-800">${esc(p.name)}</div><div class="text-xs text-slate-500 font-mono">${esc(p.sku)}</div></div></div></td>
+                <tr class="${Number(p.stock || 0) <= 0 ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-slate-50'} transition">
+                    <td class="p-4"><div class="flex items-center gap-3">${imageMarkup(p, 'w-12 h-12 shrink-0')}<div class="min-w-0"><div class="font-bold ${Number(p.stock || 0) <= 0 ? 'text-red-700' : 'text-slate-800'}">${esc(p.name)}</div><div class="text-xs text-slate-500 font-mono">${esc(p.sku)}</div></div></div></td>
                     <td class="p-4"><span class="px-2 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs">${esc(p.category)}</span></td>
                     <td class="p-4 text-slate-600">MVR ${Number(p.cost || 0).toFixed(2)}</td>
                     <td class="p-4 font-bold text-slate-800">MVR ${Number(p.price || 0).toFixed(2)}</td>
@@ -1519,14 +1519,14 @@
             `).join('') || `<tr><td colspan="6" class="p-8 text-center text-slate-500">No products found.</td></tr>`;
 
             grid.innerHTML = filtered.map(p => `
-                <article class="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm flex flex-col min-w-0">
-                    <div class="h-40 sm:h-44 rounded-xl bg-slate-50 flex items-center justify-center overflow-hidden mb-3">${imageMarkup(p, 'w-full h-full')}</div>
+                <article class="rounded-2xl border ${Number(p.stock || 0) <= 0 ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white'} ${Number(p.stock || 0) <= 0 ? 'shadow-sm shadow-red-100' : 'shadow-sm'} rounded-2xl p-3 flex flex-col min-w-0">
+                    <div class="h-40 sm:h-44 rounded-xl ${Number(p.stock || 0) <= 0 ? 'bg-red-100' : 'bg-slate-50'} flex items-center justify-center overflow-hidden mb-3">${imageMarkup(p, 'w-full h-full')}</div>
                     <div class="min-w-0 flex-1">
-                        <div class="font-bold text-slate-800 leading-snug break-words">${esc(p.name)}</div>
+                        <div class="font-bold ${Number(p.stock || 0) <= 0 ? 'text-red-700' : 'text-slate-800'} leading-snug break-words">${esc(p.name)}</div>
                         <div class="text-xs text-slate-500 font-mono mt-1">${esc(p.sku)}</div>
                         <div class="mt-2"><span class="px-2 py-1 bg-slate-100 text-slate-600 rounded-lg text-[11px]">${esc(p.category)}</span></div>
                     </div>
-                    <div class="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-100">
+                    <div class="flex items-center justify-between gap-2 mt-3 pt-3 border-t ${Number(p.stock || 0) <= 0 ? 'border-red-200' : 'border-slate-100'}">
                         <div><div class="text-[10px] text-slate-500">Selling price</div><div class="font-extrabold text-slate-800">MVR ${Number(p.price || 0).toFixed(2)}</div></div>
                         ${stockMarkup(p)}
                     </div>
