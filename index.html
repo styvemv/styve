@@ -1784,14 +1784,28 @@ if(format==='jpeg'){
         }
 
         function applyOrderStock(order, direction) {
-            // direction -1 deducts stock; +1 restores it. Validate every item before changing anything.
-            const requirements = (order.items || []).map(item => ({
-                product: products.find(p => String(p.id) === String(item.productId)),
-                qty: Math.max(0, Number(item.qty) || 0),
-                name: item.name || 'Product'
-            }));
+            // Deduct on entry to Sold and restore on exit. Aggregate repeated product lines
+            // so stock validation is accurate and all-or-nothing.
+            const requirementsByProduct = new Map();
+            (order.items || []).forEach(item => {
+                const productId = String(item.productId);
+                const existing = requirementsByProduct.get(productId);
+                const qty = Math.max(0, Number(item.qty) || 0);
+                if (existing) existing.qty += qty;
+                else requirementsByProduct.set(productId, {
+                    product: products.find(p => String(p.id) === productId),
+                    qty,
+                    name: item.name || 'Product'
+                });
+            });
+            const requirements = Array.from(requirementsByProduct.values());
             if (direction < 0) {
-                const shortage = requirements.find(x => x.product && x.product.stock < x.qty);
+                const missing = requirements.find(x => !x.product && x.qty > 0);
+                if (missing) {
+                    toast(`Cannot mark as Sold: ${missing.name} is no longer in inventory.`);
+                    return false;
+                }
+                const shortage = requirements.find(x => x.product && Number(x.product.stock || 0) < x.qty);
                 if (shortage) {
                     toast(`Not enough stock for ${shortage.name}. Available: ${shortage.product.stock}`);
                     return false;
@@ -1804,18 +1818,33 @@ if(format==='jpeg'){
         }
 
         function updateOrderStatus(id, status) {
-            const order = orders.find(o => o.id === id);
+            const order = orders.find(o => String(o.id) === String(id));
             if (!order) return;
+            if (order.status === status) return;
+
             const wasSold = order.status === 'Sold';
             const willBeSold = status === 'Sold';
-            if (!wasSold && willBeSold) {
-                if (!applyOrderStock(order, -1)) { renderOrders(); return; }
-            } else if (wasSold && !willBeSold) {
-                applyOrderStock(order, 1);
+
+            // A status transition changes stock exactly once: entering Sold deducts;
+            // leaving Sold (including Sold -> Cancelled) restores.
+            if (!wasSold && willBeSold && !applyOrderStock(order, -1)) {
+                renderOrders();
+                return;
             }
-            orders = orders.map(o => o.id === id ? { ...o, status } : o);
+            if (wasSold && !willBeSold && !applyOrderStock(order, 1)) {
+                renderOrders();
+                return;
+            }
+
+            orders = orders.map(o => String(o.id) === String(id) ? { ...o, status } : o);
             refreshAll();
-            toast(willBeSold && !wasSold ? "Sale recorded and stock deducted" : wasSold && !willBeSold ? "Stock restored" : "Order status updated");
+            toast(willBeSold && !wasSold
+                ? "Sale recorded and stock deducted"
+                : wasSold && !willBeSold
+                    ? "Stock restored"
+                    : status === 'Cancelled'
+                        ? "Order cancelled. Stock unchanged."
+                        : "Order status updated");
         }
 
         function renderInbox() {
