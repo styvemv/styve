@@ -186,12 +186,31 @@
       #inventory-list-view table { width:100%; min-width:0; table-layout:auto; }
       #inventory-list-view th, #inventory-list-view td { white-space:normal; }
       #inventory-list-view td:last-child > div { justify-content:flex-end; }
+      /* Explicit out-of-stock row styling for desktop table and mobile list-card layout. */
+      #inventory-list-view tbody tr.inventory-out-of-stock,
+      #inventory-list-view tbody tr.inventory-out-of-stock > td {
+        background-color:#fecaca !important;
+      }
+      #inventory-list-view tbody tr.inventory-out-of-stock {
+        border-left:6px solid #b91c1c !important;
+      }
+      #inventory-list-view tbody tr.inventory-out-of-stock > td:first-child .font-bold {
+        color:#b91c1c !important;
+      }
       @media (max-width:760px) {
         #inventory-list-view { overflow-x:hidden; padding:.65rem; }
         #inventory-list-view table,
         #inventory-list-view tbody { display:block; width:100%; }
         #inventory-list-view thead { display:none; }
         #inventory-list-view tbody { display:grid; gap:.65rem; }
+        #inventory-list-view tbody tr.inventory-out-of-stock,
+        #inventory-list-view tbody tr.inventory-out-of-stock > td {
+          background-color:#fecaca !important;
+        }
+        #inventory-list-view tbody tr.inventory-out-of-stock {
+          border:2px solid #dc2626 !important;
+          border-left:6px solid #b91c1c !important;
+        }
         #inventory-list-view tbody tr {
           display:grid;
           grid-template-columns:minmax(0,1fr) minmax(0,1fr);
@@ -1510,7 +1529,7 @@
             tbody.innerHTML = filtered.map(p => {
                 const outOfStock = Number(p.stock || 0) <= 0;
                 return `
-                <tr class="${outOfStock ? 'bg-red-100 hover:bg-red-200 border-l-4 border-red-600' : 'hover:bg-slate-50'} transition">
+                <tr class="${outOfStock ? 'inventory-out-of-stock bg-red-100 hover:bg-red-200 border-l-4 border-red-600' : 'hover:bg-slate-50'} transition">
                     <td class="p-4"><div class="flex items-center gap-3">${imageMarkup(p, 'w-12 h-12 shrink-0')}<div class="min-w-0"><div class="font-bold ${outOfStock ? 'text-red-700' : 'text-slate-800'}">${esc(p.name)}</div><div class="text-xs text-slate-500 font-mono">${esc(p.sku)}</div></div></div></td>
                     <td class="p-4"><span class="px-2 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs">${esc(p.category)}</span></td>
                     <td class="p-4 text-slate-600">MVR ${Number(p.cost || 0).toFixed(2)}</td>
