@@ -1491,7 +1491,15 @@
             const imageMarkup = (p, sizeClass) => p.image
                 ? `<img src="${esc(p.image)}" alt="${esc(p.name || 'Product')}" class="${sizeClass} object-contain rounded-xl bg-white p-2" onerror="this.style.display='none'">`
                 : `<div class="${sizeClass} rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center"><i class="fa-solid fa-image text-2xl"></i></div>`;
-            const stockMarkup = p => `<span class="inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${Number(p.stock || 0) <= 5 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}">${Number(p.stock || 0)} units</span>`;
+            const stockMarkup = p => {
+                const stock = Number(p.stock || 0);
+                const stockClass = stock <= 0
+                    ? 'bg-red-100 text-red-700 border border-red-200'
+                    : stock <= 5
+                        ? 'bg-amber-100 text-amber-700'
+                        : 'bg-emerald-100 text-emerald-700';
+                return `<span class="inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${stockClass}">${stock <= 0 ? 'Out of stock' : `${stock} units`}</span>`;
+            };
             const actionsMarkup = p => `<div class="flex items-center gap-2 flex-wrap">
                 <button onclick="adjustStock(${Number(p.id)}, -1)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold" title="Remove one unit">−</button>
                 <button onclick="adjustStock(${Number(p.id)}, 1)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold" title="Add one unit">+</button>
