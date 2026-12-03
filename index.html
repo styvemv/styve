@@ -1574,6 +1574,9 @@
                 return orderId.includes(search) || internalOrderId.includes(search) || customerName.includes(search) || instagram.includes(search) ||
                     (phoneSearch.length > 0 && phoneDigits.includes(phoneSearch));
             });
+            // Keep pending orders at the top in both grid and list views.
+            // Stable sorting preserves the existing order within each status group.
+            filtered.sort((a, b) => Number(b.status === 'Pending') - Number(a.status === 'Pending'));
             const esc = value => escapeBusinessText(value);
             const statusOptions = o => ['Pending','Paid','Packed','Shipped','Sold','Cancelled'].map(status =>
                 `<option ${o.status === status ? 'selected' : ''}>${status}</option>`
