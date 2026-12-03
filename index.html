@@ -1593,7 +1593,7 @@
             const customerMarkup = o => `<div class="min-w-0">${o.customerName ? `<div class="font-semibold text-slate-800 break-words">${esc(o.customerName)}</div>` : ''}<div class="font-bold text-pink-600 break-words">${esc(o.igHandle || 'Instagram customer')}</div><div class="text-xs text-slate-500 break-words">${esc(o.phone || '')}</div><div class="text-xs text-slate-500 break-words">${esc(o.deliveryType || 'Address')}</div><div class="text-xs text-slate-500 break-words">${esc(o.deliveryType === 'Boat/Ferry' ? (o.boatFerryDetails || '—') : (o.address || ''))}</div></div>`;
 
             tbody.innerHTML = filtered.map(o => `
-                <tr class="${o.status === 'Sold' ? 'bg-red-50 hover:bg-red-100 border-l-4 border-red-500' : 'hover:bg-slate-50'} transition">
+                <tr class="${o.status === 'Sold' ? 'bg-red-100 hover:bg-red-200 border-l-4 border-red-600' : 'hover:bg-slate-50'} transition">
                     <td class="p-4 font-mono font-bold text-slate-800">${esc(getOrderNumber(o))}<div class="text-xs text-slate-500 font-normal">${esc(o.date || '')}</div></td>
                     <td class="p-4">${customerMarkup(o)}</td>
                     <td class="p-4 text-xs text-slate-600"><div class="space-y-2 min-w-[150px]">${itemsMarkup(o)}</div></td>
@@ -1604,7 +1604,7 @@
             `).join('') || `<tr><td colspan="6" class="p-8 text-center text-slate-500">No orders found.</td></tr>`;
 
             grid.innerHTML = filtered.map(o => `
-                <article class="rounded-2xl border ${o.status === 'Sold' ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white'} p-4 shadow-sm flex flex-col min-w-0">
+                <article class="rounded-2xl border ${o.status === 'Sold' ? 'border-red-400 bg-red-100' : 'border-slate-200 bg-white'} p-4 shadow-sm flex flex-col min-w-0">
                     <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
                         <div class="min-w-0"><div class="font-mono font-bold text-slate-800 break-all">${esc(getOrderNumber(o))}</div><div class="text-xs text-slate-500 mt-1">${esc(o.date || '')}</div></div>
                         <div class="shrink-0">${statusMarkup(o)}</div>
