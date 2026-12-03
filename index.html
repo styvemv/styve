@@ -1578,7 +1578,7 @@
             // Stable sorting preserves the existing order within each status group.
             filtered.sort((a, b) => Number(b.status === 'Pending') - Number(a.status === 'Pending'));
             const esc = value => escapeBusinessText(value);
-            const statusOptions = o => ['Pending','Paid','Packed','Shipped','Sold','Cancelled'].map(status =>
+            const statusOptions = o => ['Pending','Shipped','Sold','Cancelled'].map(status =>
                 `<option ${o.status === status ? 'selected' : ''}>${status}</option>`
             ).join('');
             const itemsMarkup = o => (o.items || []).map(item => {
