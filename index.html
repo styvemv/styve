@@ -1898,12 +1898,23 @@ if(format==='jpeg'){
             renderActiveChat();
         }
 
+        function refreshOrderProductOptions() {
+            const sel = document.getElementById('order-product-select');
+            if (!sel) return;
+            const available = products.filter(p => Number(p.stock || 0) > 0);
+            sel.innerHTML = available.length
+                ? available.map(p => `<option value="${p.id}">${p.sku ? p.sku + ' · ' : ''}${p.name} (MVR ${p.price} | Stock: ${p.stock})</option>`).join('')
+                : '<option value="">No products in stock</option>';
+            sel.disabled = available.length === 0;
+            const addButton = document.querySelector('#order-product-select')?.parentElement?.querySelector('button[onclick="addItemToOrderCart()"]');
+            if (addButton) addButton.disabled = available.length === 0;
+        }
+
         function openNewOrderModal() {
             orderCart = [];
             renderOrderCart();
-            const sel = document.getElementById('order-product-select');
-            sel.innerHTML = products.map(p => `<option value="${p.id}">${p.sku ? p.sku + ' · ' : ''}${p.name} (MVR ${p.price} | Stock: ${p.stock})</option>`).join('');
             document.getElementById('order-form').reset();
+            refreshOrderProductOptions();
             toggleOrderDeliveryFields();
             document.getElementById('order-modal').classList.remove('hidden');
         }
@@ -1927,11 +1938,17 @@ if(format==='jpeg'){
 
         function addItemToOrderCart() {
             const pId = parseInt(document.getElementById('order-product-select').value);
-            const qty = parseInt(document.getElementById('order-product-qty').value) || 1;
+            const qty = parseInt(document.getElementById('order-product-qty').value);
             const prod = products.find(p => p.id === pId);
-            if (!prod) return;
+            if (!prod) { toast('No available product selected.'); return; }
+            if (Number(prod.stock || 0) <= 0) {
+                refreshOrderProductOptions();
+                toast('Cannot add this product: it is out of stock.');
+                return;
+            }
+            if (!Number.isInteger(qty) || qty < 1) { toast('Enter a valid quantity.'); return; }
 
-            const existing = orderCart.find(i => i.productId === pId);
+            const existing = orderCart.find(i => String(i.productId) === String(pId));
             if (existing) { existing.qty += qty; } else { orderCart.push({ productId: prod.id, sku: prod.sku || '', name: prod.name, qty, price: prod.price }); }
             renderOrderCart();
         }
@@ -1963,6 +1980,7 @@ if(format==='jpeg'){
             editingOrderId = order.id;
             orderCart = (order.items || []).map(item => ({ ...item }));
             document.getElementById('order-form').reset();
+            refreshOrderProductOptions();
             document.getElementById('order-customer-name').value = order.customerName || '';
             document.getElementById('order-ig').value = order.igHandle || order.customer || '';
             document.getElementById('order-phone').value = order.phone || '';
