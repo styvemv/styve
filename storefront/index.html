@@ -86,7 +86,7 @@ $("products").addEventListener("click",e=>{const b=e.target.closest("[data-add]"
 $("filters").addEventListener("click",e=>{const b=e.target.closest("[data-category]");if(b){state.category=b.dataset.category;renderFilters();renderProducts()}});
 $("search").addEventListener("input",e=>{state.search=e.target.value;renderProducts()});
 $("open-cart").addEventListener("click",()=>{renderCart();openCart()});$("close-cart").addEventListener("click",closeCart);$("cart-overlay").addEventListener("click",e=>{if(e.target===$("cart-overlay"))closeCart()});
-$("cart-lines").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(!b)return;state.cart=state.cart.filter(i=>String(i.id)!==String(b.dataset.remove));saveCart();renderProducts();renderCart()});
+$("cart-lines").addEventListener("click",e=>{const browse=e.target.closest("#continue-shopping");if(browse){e.preventDefault();closeCart();$("shop").scrollIntoView({behavior:"smooth",block:"start"});history.replaceState(null,"","#shop");return}const b=e.target.closest("[data-remove]");if(!b)return;state.cart=state.cart.filter(i=>String(i.id)!==String(b.dataset.remove));saveCart();renderProducts();renderCart()});
 $("checkout-area").addEventListener("click",e=>{const b=e.target.closest("[data-payment]");if(b){state.payment=b.dataset.payment;renderCart()}});
 $("checkout-area").addEventListener("submit",e=>{if(e.target.id==="checkout-form")placeOrder(e)});
 $("track-form").addEventListener("submit",trackOrder);$("year").textContent=new Date().getFullYear();
