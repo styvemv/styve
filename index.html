@@ -389,6 +389,21 @@
       }
     </style>
 
+    <style id="styve-delivered-online-order-red">
+      #online-orders-tbody tr.online-order-delivered,
+      #online-orders-tbody tr.online-order-delivered > td,
+      #online-orders-mobile-cards article.online-order-delivered {
+        background-color:#fecaca !important;
+      }
+      #online-orders-tbody tr.online-order-delivered,
+      #online-orders-mobile-cards article.online-order-delivered {
+        border-color:#f87171 !important;
+      }
+      #online-orders-tbody tr.online-order-delivered .text-white,
+      #online-orders-mobile-cards article.online-order-delivered .text-white {
+        color:#7f1d1d !important;
+      }
+    </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-full">
 
@@ -1266,12 +1281,12 @@
             tbody.innerHTML = filtered.map(order => {
                 const items = Array.isArray(order.items) ? order.items.map(item => '<div class="mb-1">' + onlineOrderEscape(item.name || 'Product') + ' <strong class="text-emerald-600">×' + Number(item.qty || 0) + '</strong><div class="text-[11px] text-slate-500">MVR ' + Number(item.price || 0).toFixed(2) + ' each</div></div>').join('') : '—';
                 const options = onlineOrderStatuses.map(value => '<option value="' + value + '"' + (order.status === value ? ' selected' : '') + '>' + value + '</option>').join('');
-                return '<tr class="align-top hover:bg-slate-800/30"><td class="p-4"><div class="font-mono font-bold text-emerald-600">' + onlineOrderEscape(order.order_number) + '</div><div class="text-[11px] text-slate-500 mt-1">' + onlineOrderEscape(onlineOrderDate(order.created_at)) + '</div></td><td class="p-4"><div class="font-semibold text-white">' + onlineOrderEscape(order.customer_name) + '</div><a class="text-xs text-emerald-600" href="tel:' + onlineOrderEscape(order.phone) + '">' + onlineOrderEscape(order.phone) + '</a><div class="text-xs text-slate-500 mt-1 whitespace-normal max-w-[220px]">' + onlineOrderEscape(order.address) + '</div></td><td class="p-4 text-xs text-slate-300 whitespace-normal min-w-[190px]">' + items + '</td><td class="p-4 text-xs text-slate-400">' + (order.payment_method === 'bank_transfer' ? 'Bank transfer' : 'Cash on delivery') + '</td><td class="p-4 font-bold text-white whitespace-nowrap">MVR ' + Number(order.total || 0).toFixed(2) + '</td><td class="p-4"><div class="flex flex-col items-start"><select aria-label="Website order status" onchange=\"updateOnlineOrderStatus(&#39;' + onlineOrderEscape(order.id) + '&#39;,this.value)\" class="rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-2 py-2 text-xs font-semibold">' + options + '</select><button onclick=\"sendOnlineOrderToDeliveryWhatsApp(' + String.fromCharCode(39) + onlineOrderEscape(order.id) + String.fromCharCode(39) + ')\" class=\"mt-2 px-2.5 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 rounded-lg text-xs font-semibold whitespace-nowrap\"><i class=\"fa-brands fa-whatsapp mr-1\"></i>Send to Delivery</button></div></td></tr>';
+                return '<tr class="align-top hover:bg-slate-800/30 ' + (order.status === 'Delivered' ? 'online-order-delivered' : '') + '"><td class="p-4"><div class="font-mono font-bold text-emerald-600">' + onlineOrderEscape(order.order_number) + '</div><div class="text-[11px] text-slate-500 mt-1">' + onlineOrderEscape(onlineOrderDate(order.created_at)) + '</div></td><td class="p-4"><div class="font-semibold text-white">' + onlineOrderEscape(order.customer_name) + '</div><a class="text-xs text-emerald-600" href="tel:' + onlineOrderEscape(order.phone) + '">' + onlineOrderEscape(order.phone) + '</a><div class="text-xs text-slate-500 mt-1 whitespace-normal max-w-[220px]">' + onlineOrderEscape(order.address) + '</div></td><td class="p-4 text-xs text-slate-300 whitespace-normal min-w-[190px]">' + items + '</td><td class="p-4 text-xs text-slate-400">' + (order.payment_method === 'bank_transfer' ? 'Bank transfer' : 'Cash on delivery') + '</td><td class="p-4 font-bold text-white whitespace-nowrap">MVR ' + Number(order.total || 0).toFixed(2) + '</td><td class="p-4"><div class="flex flex-col items-start"><select aria-label="Website order status" onchange=\"updateOnlineOrderStatus(&#39;' + onlineOrderEscape(order.id) + '&#39;,this.value)\" class="rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-2 py-2 text-xs font-semibold">' + options + '</select><button onclick=\"sendOnlineOrderToDeliveryWhatsApp(' + String.fromCharCode(39) + onlineOrderEscape(order.id) + String.fromCharCode(39) + ')\" class=\"mt-2 px-2.5 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 rounded-lg text-xs font-semibold whitespace-nowrap\"><i class=\"fa-brands fa-whatsapp mr-1\"></i>Send to Delivery</button></div></td></tr>';
             }).join('');
             cards.innerHTML = filtered.map(order => {
                 const items = Array.isArray(order.items) ? order.items.map(item => '<div class="flex justify-between gap-3 py-1.5 text-xs"><span class="min-w-0 break-words text-slate-300">' + onlineOrderEscape(item.name || 'Product') + ' <strong class="text-emerald-500">×' + Number(item.qty || 0) + '</strong></span><span class="shrink-0 text-slate-400">MVR ' + Number(item.price || 0).toFixed(2) + '</span></div>').join('') : '<span class="text-xs text-slate-500">—</span>';
                 const options = onlineOrderStatuses.map(value => '<option value="' + value + '"' + (order.status === value ? ' selected' : '') + '>' + value + '</option>').join('');
-                return '<article class="min-w-0 w-full h-full flex flex-col rounded-xl border border-slate-700 bg-slate-950 p-3.5">' +
+                return '<article class="min-w-0 w-full h-full flex flex-col rounded-xl border border-slate-700 bg-slate-950 p-3.5 ' + (order.status === 'Delivered' ? 'online-order-delivered' : '') + '">' +
                   '<div class="flex items-start justify-between gap-2 border-b border-slate-800 pb-3"><div class="min-w-0"><div class="font-mono font-bold text-emerald-500 break-all">' + onlineOrderEscape(order.order_number) + '</div><div class="text-[11px] text-slate-500 mt-1">' + onlineOrderEscape(onlineOrderDate(order.created_at)) + '</div></div><select aria-label="Website order status" onchange=\"updateOnlineOrderStatus(&#39;' + onlineOrderEscape(order.id) + '&#39;,this.value)\" class="max-w-[46%] min-w-0 rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2 py-2 text-xs font-semibold">' + options + '</select></div>' +
                   '<div class="py-3 border-b border-slate-800"><div class="font-semibold text-white break-words">' + onlineOrderEscape(order.customer_name) + '</div><a class="text-xs text-emerald-500 break-all" href="tel:' + onlineOrderEscape(order.phone) + '">' + onlineOrderEscape(order.phone) + '</a><div class="text-xs text-slate-400 mt-1 break-words">' + onlineOrderEscape(order.address) + '</div></div>' +
                   '<div class="py-3 border-b border-slate-800 flex-1"><div class="text-[10px] uppercase tracking-wide font-semibold text-slate-500 mb-1">Items</div>' + items + '</div>' +
