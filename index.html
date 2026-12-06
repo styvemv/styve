@@ -436,7 +436,7 @@
             <div class="bg-slate-800/50 rounded-xl p-3 border border-slate-700/50">
                 <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
                     <span>Active Currency</span>
-                    <span class="font-bold text-white bg-slate-700 px-1.5 py-0.5 rounded">MVR (Rf)</span>
+                    <span class="font-bold text-white bg-slate-700 px-1.5 py-0.5 rounded">MVR</span>
                 </div>
                 <div class="text-[11px] text-slate-500">Maldivian Rufiyaa Shop</div>
             </div>
@@ -757,8 +757,8 @@
                 <div class="space-y-2"><label class="block text-slate-400 mb-1 text-xs font-semibold">Product photo</label><input type="url" id="prod-image" placeholder="Paste a photo URL or upload an image below" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none focus:border-pink-500"><label for="prod-image-file" class="flex items-center justify-center gap-2 w-full px-3 py-3 rounded-xl border border-dashed border-slate-600 bg-slate-950 hover:bg-slate-800 text-slate-300 text-xs font-semibold cursor-pointer"><i class="fa-solid fa-cloud-arrow-up text-pink-400"></i><span>Choose product photo from device</span></label><input type="file" id="prod-image-file" accept="image/*" class="hidden"><p id="prod-image-upload-status" class="text-[11px] text-slate-500">Upload JPG, PNG or WebP. Images are resized before saving.</p><div id="prod-image-preview-wrap" class="hidden mt-2 flex items-center gap-3"><img id="prod-image-preview" alt="Product photo preview" class="w-16 h-16 rounded-lg object-contain bg-white p-1"><span id="prod-image-preview-label" class="text-xs text-emerald-400">Product photo ready</span><button type="button" onclick="clearProductImage()" class="ml-auto text-xs text-rose-400 hover:text-rose-300">Remove</button></div></div>
                 <div class="grid grid-cols-3 gap-2">
                     <div><label class="block text-slate-400 mb-1 text-xs font-semibold">Stock</label><input type="number" id="prod-stock" min="0" required class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none focus:border-pink-500"></div>
-                    <div><label class="block text-slate-400 mb-1 text-xs font-semibold">Cost (Rf)</label><input type="number" step="0.01" id="prod-cost" required class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none focus:border-pink-500"></div>
-                    <div><label class="block text-slate-400 mb-1 text-xs font-semibold">Price (Rf)</label><input type="number" step="0.01" id="prod-price" required class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none focus:border-pink-500"></div>
+                    <div><label class="block text-slate-400 mb-1 text-xs font-semibold">Cost (MVR)</label><input type="number" step="0.01" id="prod-cost" required class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none focus:border-pink-500"></div>
+                    <div><label class="block text-slate-400 mb-1 text-xs font-semibold">Price (MVR)</label><input type="number" step="0.01" id="prod-price" required class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none focus:border-pink-500"></div>
                 </div>
                 <div class="flex justify-end gap-2 pt-3 border-t border-slate-800"><button type="button" onclick="closeProductModal()" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl font-semibold transition">Cancel</button><button type="submit" class="px-4 py-2 bg-pink-500 hover:bg-pink-600 text-white rounded-xl font-bold transition shadow-md">Save Product</button></div>
             </form>
