@@ -58,7 +58,7 @@
 <script>
 const STORE_API = "https://ncauwqggeoicyetunpop.supabase.co/functions/v1/storefront-api";
 const STORE_KEY = "sb_publishable_TSOr4yScy1e2yONR3KyuCQ_0HZ1b6ox";
-const money = n => new Intl.NumberFormat("en-MV",{style:"currency",currency:"MVR",maximumFractionDigits:2}).format(Number(n)||0);
+const money = n => new Intl.NumberFormat("en-MV",{style:"currency",currency:"MVR",currencyDisplay:"code",maximumFractionDigits:2}).format(Number(n)||0);
 const state = {products:[],category:"All",search:"",cart:JSON.parse(localStorage.getItem("shopstyve-cart")||"[]"),payment:"bank_transfer"};
 const $ = id => document.getElementById(id);
 async function api(action,payload={}) {
