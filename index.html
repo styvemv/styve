@@ -1286,23 +1286,17 @@
                 const items = Array.isArray(order.items) ? order.items.map(item => '<div class="mb-1">' + onlineOrderEscape(item.name || 'Product') + ' <strong class="text-emerald-600">×' + Number(item.qty || 0) + '</strong><div class="text-[11px] text-slate-500">MVR ' + Number(item.price || 0).toFixed(2) + ' each</div></div>').join('') : '—';
                 const options = onlineOrderStatuses.map(value => '<option value="' + value + '"' + (order.status === value ? ' selected' : '') + '>' + value + '</option>').join('');
                 const deliverySent = onlineDeliverySentIds.includes(String(order.id));
-                const deliveryPending = pendingOnlineDeliveryIds.includes(String(order.id));
-                const deliveryButtonLabel = deliverySent ? 'SENT TO DELIVERY' : (deliveryPending ? 'CONFIRM SENT' : 'SEND TO DELIVERY');
-                const deliveryButtonClass = deliverySent ? 'bg-red-100 text-red-800' : (deliveryPending ? 'bg-amber-500/20 text-amber-700' : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600');
-                return '<tr class="align-top hover:bg-slate-800/30 ' + (order.status === 'Delivered' ? 'online-order-delivered' : '') + '"><td class="p-4"><div class="font-mono font-bold text-emerald-600">' + onlineOrderEscape(order.order_number) + '</div><div class="text-[11px] text-slate-500 mt-1">' + onlineOrderEscape(onlineOrderDate(order.created_at)) + '</div></td><td class="p-4"><div class="font-semibold text-white">' + onlineOrderEscape(order.customer_name) + '</div><a class="text-xs text-emerald-600" href="tel:' + onlineOrderEscape(order.phone) + '">' + onlineOrderEscape(order.phone) + '</a><div class="text-xs text-slate-500 mt-1 whitespace-normal max-w-[220px]">' + onlineOrderEscape(order.address) + '</div></td><td class="p-4 text-xs text-slate-300 whitespace-normal min-w-[190px]">' + items + '</td><td class="p-4 text-xs text-slate-400">' + (order.payment_method === 'bank_transfer' ? 'Bank transfer' : 'Cash on delivery') + '</td><td class="p-4 font-bold text-white whitespace-nowrap">MVR ' + Number(order.total || 0).toFixed(2) + '</td><td class="p-4"><div class="flex flex-col items-start"><select aria-label="Website order status" onchange=\"updateOnlineOrderStatus(&#39;' + onlineOrderEscape(order.id) + '&#39;,this.value)\" class="rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-2 py-2 text-xs font-semibold">' + options + '</select><button onclick=\"sendOnlineOrderToDeliveryWhatsApp(' + String.fromCharCode(39) + onlineOrderEscape(order.id) + String.fromCharCode(39) + ')\" class=\"mt-2 px-2.5 py-1.5 ' + deliveryButtonClass + ' rounded-lg text-xs font-semibold whitespace-nowrap\"><i class=\"' + (deliverySent ? 'fa-solid fa-check' : (deliveryPending ? 'fa-solid fa-circle-check' : 'fa-brands fa-whatsapp')) + ' mr-1\"></i>' + deliveryButtonLabel + '</button></div></td></tr>';
+                return '<tr class="align-top hover:bg-slate-800/30 ' + (order.status === 'Delivered' ? 'online-order-delivered' : '') + '"><td class="p-4"><div class="font-mono font-bold text-emerald-600">' + onlineOrderEscape(order.order_number) + '</div><div class="text-[11px] text-slate-500 mt-1">' + onlineOrderEscape(onlineOrderDate(order.created_at)) + '</div></td><td class="p-4"><div class="font-semibold text-white">' + onlineOrderEscape(order.customer_name) + '</div><a class="text-xs text-emerald-600" href="tel:' + onlineOrderEscape(order.phone) + '">' + onlineOrderEscape(order.phone) + '</a><div class="text-xs text-slate-500 mt-1 whitespace-normal max-w-[220px]">' + onlineOrderEscape(order.address) + '</div></td><td class="p-4 text-xs text-slate-300 whitespace-normal min-w-[190px]">' + items + '</td><td class="p-4 text-xs text-slate-400">' + (order.payment_method === 'bank_transfer' ? 'Bank transfer' : 'Cash on delivery') + '</td><td class="p-4 font-bold text-white whitespace-nowrap">MVR ' + Number(order.total || 0).toFixed(2) + '</td><td class="p-4"><div class="flex flex-col items-start"><select aria-label="Website order status" onchange=\"updateOnlineOrderStatus(&#39;' + onlineOrderEscape(order.id) + '&#39;,this.value)\" class="rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-2 py-2 text-xs font-semibold">' + options + '</select><button onclick=\"sendOnlineOrderToDeliveryWhatsApp(' + String.fromCharCode(39) + onlineOrderEscape(order.id) + String.fromCharCode(39) + ')\" class=\"mt-2 px-2.5 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 rounded-lg text-xs font-semibold whitespace-nowrap\"><i class=\"fa-brands fa-whatsapp mr-1\"></i>' + (deliverySent ? 'Resend' : 'Send to Delivery') + '</button>' + (deliverySent ? '<span class=\"mt-2 text-[10px] text-emerald-600 font-semibold whitespace-nowrap\"><i class=\"fa-solid fa-check mr-1\"></i>Sent</span>' : '<button onclick=\"markOnlineOrderDeliverySent(' + String.fromCharCode(39) + onlineOrderEscape(order.id) + String.fromCharCode(39) + ')\" class=\"mt-2 px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[10px] font-semibold whitespace-nowrap\">Mark sent</button>')</div></td></tr>';
             }).join('');
             cards.innerHTML = filtered.map(order => {
                 const items = Array.isArray(order.items) ? order.items.map(item => '<div class="flex justify-between gap-3 py-1.5 text-xs"><span class="min-w-0 break-words text-slate-300">' + onlineOrderEscape(item.name || 'Product') + ' <strong class="text-emerald-500">×' + Number(item.qty || 0) + '</strong></span><span class="shrink-0 text-slate-400">MVR ' + Number(item.price || 0).toFixed(2) + '</span></div>').join('') : '<span class="text-xs text-slate-500">—</span>';
                 const options = onlineOrderStatuses.map(value => '<option value="' + value + '"' + (order.status === value ? ' selected' : '') + '>' + value + '</option>').join('');
                 const deliverySent = onlineDeliverySentIds.includes(String(order.id));
-                const deliveryPending = pendingOnlineDeliveryIds.includes(String(order.id));
-                const deliveryButtonLabel = deliverySent ? 'SENT TO DELIVERY' : (deliveryPending ? 'CONFIRM SENT' : 'SEND TO DELIVERY');
-                const deliveryButtonClass = deliverySent ? 'bg-red-100 text-red-800' : (deliveryPending ? 'bg-amber-500/20 text-amber-700' : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600');
                 return '<article class="min-w-0 w-full h-full flex flex-col rounded-xl border border-slate-700 bg-slate-950 p-3.5 ' + (order.status === 'Delivered' ? 'online-order-delivered' : '') + '">' +
                   '<div class="flex items-start justify-between gap-2 border-b border-slate-800 pb-3"><div class="min-w-0"><div class="font-mono font-bold text-emerald-500 break-all">' + onlineOrderEscape(order.order_number) + '</div><div class="text-[11px] text-slate-500 mt-1">' + onlineOrderEscape(onlineOrderDate(order.created_at)) + '</div></div><select aria-label="Website order status" onchange=\"updateOnlineOrderStatus(&#39;' + onlineOrderEscape(order.id) + '&#39;,this.value)\" class="max-w-[46%] min-w-0 rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2 py-2 text-xs font-semibold">' + options + '</select></div>' +
                   '<div class="py-3 border-b border-slate-800"><div class="font-semibold text-white break-words">' + onlineOrderEscape(order.customer_name) + '</div><a class="text-xs text-emerald-500 break-all" href="tel:' + onlineOrderEscape(order.phone) + '">' + onlineOrderEscape(order.phone) + '</a><div class="text-xs text-slate-400 mt-1 break-words">' + onlineOrderEscape(order.address) + '</div></div>' +
                   '<div class="py-3 border-b border-slate-800 flex-1"><div class="text-[10px] uppercase tracking-wide font-semibold text-slate-500 mb-1">Items</div>' + items + '</div>' +
-                  '<div class="flex justify-between items-center gap-2 pt-3"><div class="min-w-0"><div class="text-[10px] uppercase tracking-wide text-slate-500">Payment</div><div class="text-xs text-slate-300">' + (order.payment_method === 'bank_transfer' ? 'Bank transfer' : 'Cash on delivery') + '</div></div><div class="text-right"><div class="text-[10px] uppercase tracking-wide text-slate-500">Order total</div><div class="font-bold text-white">MVR ' + Number(order.total || 0).toFixed(2) + '</div></div></div><button onclick=\"sendOnlineOrderToDeliveryWhatsApp(' + String.fromCharCode(39) + onlineOrderEscape(order.id) + String.fromCharCode(39) + ')\" class=\"mt-3 w-full px-3 py-2 ' + deliveryButtonClass + ' rounded-lg text-xs font-semibold\"><i class=\"' + (deliverySent ? 'fa-solid fa-check' : (deliveryPending ? 'fa-solid fa-circle-check' : 'fa-brands fa-whatsapp')) + ' mr-1\"></i>' + deliveryButtonLabel + '</button></article>';
+                  '<div class="flex justify-between items-center gap-2 pt-3"><div class="min-w-0"><div class="text-[10px] uppercase tracking-wide text-slate-500">Payment</div><div class="text-xs text-slate-300">' + (order.payment_method === 'bank_transfer' ? 'Bank transfer' : 'Cash on delivery') + '</div></div><div class="text-right"><div class="text-[10px] uppercase tracking-wide text-slate-500">Order total</div><div class="font-bold text-white">MVR ' + Number(order.total || 0).toFixed(2) + '</div></div></div><button onclick=\"sendOnlineOrderToDeliveryWhatsApp(' + String.fromCharCode(39) + onlineOrderEscape(order.id) + String.fromCharCode(39) + ')\" class=\"mt-3 w-full px-3 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 rounded-lg text-xs font-semibold\"><i class=\"fa-brands fa-whatsapp mr-1\"></i>' + (deliverySent ? 'Resend' : 'Send to Delivery') + '</button>' + (deliverySent ? '<div class=\"mt-2 text-center text-[10px] text-emerald-600 font-semibold\"><i class=\"fa-solid fa-check mr-1\"></i>Sent</div>' : '<button onclick=\"markOnlineOrderDeliverySent(' + String.fromCharCode(39) + onlineOrderEscape(order.id) + String.fromCharCode(39) + ')\" class=\"mt-2 w-full px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[10px] font-semibold\">Mark sent</button>') + '</article>';
             }).join('');
             applyOnlineOrdersView();
         }
@@ -1334,19 +1328,7 @@
             const order = onlineOrders.find(item => String(item.id) === String(id));
             if (!order) { toast('Online order not found'); return; }
             const key = String(order.id);
-            if (onlineDeliverySentIds.includes(key)) { toast('This order is already marked as sent to delivery.'); return; }
-            if (pendingOnlineDeliveryIds.includes(key)) {
-                confirmDialog('Have you sent ' + (order.order_number || 'this order') + ' to the delivery team on WhatsApp?', () => {
-                    onlineDeliverySentIds = [...new Set([...onlineDeliverySentIds, key])];
-                    pendingOnlineDeliveryIds = pendingOnlineDeliveryIds.filter(value => String(value) !== key);
-                    localStorage.setItem('styve-online-delivery-sent', JSON.stringify(onlineDeliverySentIds));
-                    localStorage.setItem('styve-online-delivery-pending', JSON.stringify(pendingOnlineDeliveryIds));
-                    renderOnlineOrders();
-                    if (cloudReady) scheduleCloudSave();
-                    toast('Order marked as SENT TO DELIVERY.');
-                });
-                return;
-            }
+            if (onlineDeliverySentIds.includes(key)) toast('This order is already marked as sent. You can resend it if needed.');
             const created = order.created_at ? new Date(order.created_at) : null;
             const orderDate = created && !Number.isNaN(created.getTime()) ? created.toLocaleDateString() : '—';
             const payment = order.payment_method === 'bank_transfer' ? 'Bank transfer' : (order.payment_method || '—');
@@ -1365,10 +1347,7 @@
             const url = 'https://wa.me/?text=' + encodeURIComponent(message);
             const popup = window.open(url, '_blank', 'noopener,noreferrer');
             if (!popup) { toast('WhatsApp could not be opened. Allow pop-ups and try again.'); return; }
-            pendingOnlineDeliveryIds = [...new Set([...pendingOnlineDeliveryIds, key])];
-            localStorage.setItem('styve-online-delivery-pending', JSON.stringify(pendingOnlineDeliveryIds));
-            renderOnlineOrders();
-            toast('Send the message in WhatsApp, return here, then tap CONFIRM SENT.');
+            toast('Order message opened in WhatsApp. Send it to your delivery group, then tap Mark sent here.');
         }
 
         async function updateOnlineOrderStatus(orderId, status) {
@@ -1853,6 +1832,20 @@ if(format==='jpeg'){
             order.deliverySentAt = new Date().toISOString();
             refreshAll();
             toast('Order marked as sent to delivery');
+        }
+
+        function markOnlineOrderDeliverySent(id) {
+            const order = onlineOrders.find(item => String(item.id) === String(id));
+            if (!order) { toast('Online order not found'); return; }
+            const key = String(order.id);
+            if (onlineDeliverySentIds.includes(key)) return;
+            confirmDialog('Have you sent ' + (order.order_number || 'this order') + ' to the delivery team on WhatsApp?', () => {
+                onlineDeliverySentIds = [...new Set([...onlineDeliverySentIds, key])];
+                localStorage.setItem('styve-online-delivery-sent', JSON.stringify(onlineDeliverySentIds));
+                renderOnlineOrders();
+                if (cloudReady) scheduleCloudSave();
+                toast('Order marked as sent to delivery');
+            });
         }
 
         function applyOrderStock(order, direction) {
