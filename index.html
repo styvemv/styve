@@ -759,7 +759,7 @@
                     <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800"><p class="text-xs text-slate-400">Estimated net profit</p><p id="biz-net-profit" class="text-xl font-bold text-pink-400 mt-2">MVR 0.00</p></div>
                 </div>
                 <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800">
-                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4"><div><h3 class="font-bold text-white">Monthly performance</h3><p class="text-xs text-slate-400">Revenue compared with product cost and expenses</p></div><div class="flex gap-2"><input id="business-month" type="month" class="bg-slate-950 border border-slate-700 text-white rounded-lg px-3 py-2 text-xs" onchange="renderBusinessInsights()"><button onclick="downloadMonthlyReport()" class="px-3 py-2 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-xs font-bold"><i class="fa-solid fa-download mr-1"></i>Download report</button></d      <button class="sm:col-span-2 bg-pink-600 hover:bg-pink-500 text-white rounded-lg py-2.5 text-sm font-bold">Save expense</button>
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4"><div><h3 class="font-bold text-white">Monthly performance</h3><p class="text-xs text-slate-400">Revenue compared with product cost and expenses</p></div><div class="flex gap-2"><select id="business-month" class="bg-slate-950 border border-slate-700 text-white rounded-lg px-3 py-2 text-xs min-w-40" onchange="renderBusinessInsights()"></select><button onclick="downloadMonthlyReport()" class="px-3 py-2 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-xs font-bold"><i class="fa-solid fa-download mr-1"></i>Download report</button></d      <button class="sm:col-span-2 bg-pink-600 hover:bg-pink-500 text-white rounded-lg py-2.5 text-sm font-bold">Save expense</button>
                         </form>
                         <div><h4 class="text-xs font-bold text-slate-300 mb-2">Expenses for selected month</h4><div id="business-expense-list" class="space-y-2"></div></div>
                     </div>
@@ -2667,7 +2667,19 @@ if(format==='jpeg'){
         }
         function selectedBusinessMonth() {
             const input=document.getElementById('business-month');
-            if(!input.value) input.value=new Date().toISOString().slice(0,7);
+            if(!input)return new Date().toISOString().slice(0,7);
+            const now=new Date(),currentMonth=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+            const selected=input.value||currentMonth;
+            const dates=[...orders.map(o=>o.date),...expenses.map(e=>e.date)].filter(Boolean).map(d=>String(d).slice(0,7)).filter(m=>/^\\d{4}-\\d{2}$/.test(m));
+            const earliest=dates.length?dates.reduce((a,b)=>a<b?a:b):currentMonth;
+            const options=[];
+            for(let d=new Date(now.getFullYear(),now.getMonth(),1);;d.setMonth(d.getMonth()-1)){
+                const value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+                options.push({value,label:d.toLocaleDateString('en-US',{month:'long',year:'numeric'})});
+                if(options.length>=12&&value<=earliest)break;
+            }
+            input.innerHTML=options.map(item=>'<option value="'+item.value+'">'+item.label+'</option>').join('');
+            input.value=options.some(item=>item.value===selected)?selected:currentMonth;
             return input.value;
         }
         function monthOrders(month) { return orders.filter(o=>o.status!=='Cancelled'&&String(o.date||'').slice(0,7)===month); }
