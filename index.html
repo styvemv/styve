@@ -438,10 +438,6 @@
                 <div class="flex items-center space-x-3"><i class="fa-solid fa-globe w-5 text-center text-emerald-500"></i><span>Online Orders</span></div>
                 <span id="online-orders-badge" class="hidden bg-emerald-500/20 text-emerald-600 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
             </button>
-            <button onclick="switchTab('inbox')" id="nav-inbox" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
-                <div class="flex items-center space-x-3"><i class="fa-brands fa-instagram w-5 text-center text-rose-500 text-lg"></i><span>IG Order Inbox</span></div>
-                <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-            </button>
             <button onclick="switchTab('analytics')" id="nav-analytics" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
                 <i class="fa-solid fa-chart-line w-5 text-center text-emerald-500"></i><span>Analytics & Profit</span>
             </button>
@@ -1199,7 +1195,7 @@
         }
 
         function switchTab(tabId) {
-            const allowedTabs = ['dashboard', 'inventory', 'orders', 'online-orders', 'inbox', 'analytics'];
+            const allowedTabs = ['dashboard', 'inventory', 'orders', 'online-orders', 'analytics'];
             if (!allowedTabs.includes(tabId)) return;
             document.querySelectorAll('.tab-content').forEach(el => {
                 el.classList.add('hidden');
@@ -1217,13 +1213,12 @@
             nav.classList.add('bg-slate-800', 'text-white', 'active');
             nav.setAttribute('aria-current', 'page');
             const title = document.getElementById('page-title');
-            if (title) title.textContent = ({dashboard:'Dashboard Overview',inventory:'Stock & Inventory',orders:'Sales & Orders','online-orders':'Online Orders',inbox:'Instagram Order Inbox',analytics:'Analytics & Profit'})[tabId];
+            if (title) title.textContent = ({dashboard:'Dashboard Overview',inventory:'Stock & Inventory',orders:'Sales & Orders','online-orders':'Online Orders',analytics:'Analytics & Profit'})[tabId];
             if (tabId === 'dashboard') renderDashboard();
             if (tabId === 'dashboard' && cloudToken) loadOnlineOrders();
             if (tabId === 'inventory') renderInventory();
             if (tabId === 'orders') renderOrders();
             if (tabId === 'online-orders') loadOnlineOrders();
-            if (tabId === 'inbox') renderInbox();
             if (tabId === 'analytics') renderAnalytics();
             document.querySelector('main')?.scrollTo({top:0,behavior:'auto'});
             document.getElementById('sidebar')?.classList.add('-translate-x-full');
