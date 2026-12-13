@@ -444,6 +444,9 @@
             <button onclick="switchTab('expenses')" id="nav-expenses" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
                 <i class="fa-solid fa-wallet w-5 text-center text-amber-500"></i><span>Expenses</span>
             </button>
+            <button onclick="switchTab('profit-loss')" id="nav-profit-loss" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
+                <i class="fa-solid fa-scale-balanced w-5 text-center text-emerald-500"></i><span>Profit &amp; Loss</span>
+            </button>
             <button onclick="switchTab('analytics')" id="nav-analytics" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
                 <i class="fa-solid fa-chart-line w-5 text-center text-emerald-500"></i><span>Analytics & Profit</span>
             </button>
@@ -713,6 +716,38 @@
                     </div>
                     <div id="expenses-history" class="space-y-2"></div>
                 </div>
+            </section>
+
+            <!-- PROFIT & LOSS TAB -->
+            <section id="tab-profit-loss" class="tab-content hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div><h3 class="font-bold text-white text-lg">Profit &amp; Loss Statement</h3><p class="text-xs text-slate-400">Based on orders marked SOLD and expenses recorded for the selected month.</p></div>
+                    <label class="flex items-center gap-2 text-xs text-slate-400">Statement month <input id="profit-loss-month" type="month" class="bg-slate-950 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm" onchange="renderProfitLoss()"></label>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800"><p class="text-xs text-slate-400">Sales Revenue</p><p id="pl-revenue" class="text-xl font-bold text-white mt-2">MVR 0.00</p><p id="pl-order-count" class="text-xs text-slate-500 mt-1">0 sold orders</p></div>
+                    <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800"><p class="text-xs text-slate-400">Cost of Goods Sold</p><p id="pl-cogs" class="text-xl font-bold text-white mt-2">MVR 0.00</p></div>
+                    <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800"><p class="text-xs text-slate-400">Gross Profit</p><p id="pl-gross" class="text-xl font-bold text-emerald-400 mt-2">MVR 0.00</p></div>
+                    <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800"><p class="text-xs text-slate-400">Operating Expenses</p><p id="pl-expenses" class="text-xl font-bold text-amber-400 mt-2">MVR 0.00</p></div>
+                    <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 sm:col-span-2"><p class="text-xs text-slate-400">Net Profit / (Loss)</p><p id="pl-net" class="text-2xl font-extrabold text-pink-500 mt-2">MVR 0.00</p></div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800">
+                        <h3 class="font-bold text-white mb-3">Profit &amp; Loss Breakdown</h3>
+                        <div class="space-y-3 text-sm">
+                            <div class="flex justify-between gap-3"><span class="text-slate-300">Sales revenue</span><b id="pl-line-revenue" class="text-white">MVR 0.00</b></div>
+                            <div class="flex justify-between gap-3"><span class="text-slate-300">Less: Cost of goods sold</span><b id="pl-line-cogs" class="text-white">MVR 0.00</b></div>
+                            <div class="flex justify-between gap-3 border-t border-slate-700 pt-3"><span class="font-semibold text-slate-200">Gross profit</span><b id="pl-line-gross" class="text-emerald-400">MVR 0.00</b></div>
+                            <div class="flex justify-between gap-3"><span class="text-slate-300">Less: Operating expenses</span><b id="pl-line-expenses" class="text-white">MVR 0.00</b></div>
+                            <div class="flex justify-between gap-3 border-t border-slate-700 pt-3 text-base"><span class="font-bold text-white">Net profit / (loss)</span><b id="pl-line-net" class="font-extrabold text-pink-400">MVR 0.00</b></div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800">
+                        <h3 class="font-bold text-white mb-1">Expenses by Category</h3><p class="text-xs text-slate-400 mb-3">Shipping, Transport and Others</p>
+                        <div id="pl-expense-categories" class="space-y-3"><p class="text-xs text-slate-500">No expenses recorded for this month.</p></div>
+                    </div>
+                </div>
+                <p class="text-[11px] text-slate-500">Only orders marked SOLD are included. Product costs use the cost saved on each sold item where available; older records without a saved cost use the current product cost, or an estimated 50% of the item price if the product is no longer available. This statement is an estimate based on records entered in Styve.</p>
             </section>
 
             <!-- 5. ANALYTICS TAB -->
@@ -1265,7 +1300,7 @@
         }
 
         function switchTab(tabId) {
-            const allowedTabs = ['dashboard', 'inventory', 'stock-purchases', 'orders', 'online-orders', 'expenses', 'analytics'];
+            const allowedTabs = ['dashboard', 'inventory', 'stock-purchases', 'orders', 'online-orders', 'expenses', 'profit-loss', 'analytics'];
             if (!allowedTabs.includes(tabId)) return;
             document.querySelectorAll('.tab-content').forEach(el => {
                 el.classList.add('hidden');
@@ -1283,7 +1318,7 @@
             nav.classList.add('bg-slate-800', 'text-white', 'active');
             nav.setAttribute('aria-current', 'page');
             const title = document.getElementById('page-title');
-            if (title) title.textContent = ({dashboard:'Dashboard Overview',inventory:'Stock & Inventory','stock-purchases':'Stock Purchases',orders:'Sales & Orders','online-orders':'Online Orders',expenses:'Expenses',analytics:'Analytics & Profit'})[tabId];
+            if (title) title.textContent = ({dashboard:'Dashboard Overview',inventory:'Stock & Inventory','stock-purchases':'Stock Purchases',orders:'Sales & Orders','online-orders':'Online Orders',expenses:'Expenses','profit-loss':'Profit & Loss',analytics:'Analytics & Profit'})[tabId];
             if (tabId === 'dashboard') renderDashboard();
             if (tabId === 'dashboard' && cloudToken) loadOnlineOrders();
             if (tabId === 'inventory') renderInventory();
@@ -1291,6 +1326,7 @@
             if (tabId === 'orders') renderOrders();
             if (tabId === 'online-orders') loadOnlineOrders();
             if (tabId === 'expenses') renderExpenses();
+            if (tabId === 'profit-loss') renderProfitLoss();
             if (tabId === 'analytics') renderAnalytics();
             document.querySelector('main')?.scrollTo({top:0,behavior:'auto'});
             document.getElementById('sidebar')?.classList.add('-translate-x-full');
@@ -2683,6 +2719,37 @@ if(format==='jpeg'){
             const rows=[['Styve Monthly Business Report',month],['Metric','MVR'],['Revenue',revenue.toFixed(2)],['Product gross profit',gross.toFixed(2)],['Operating expenses',expenseTotal.toFixed(2)],['Estimated net profit',(gross-expenseTotal).toFixed(2)],[],['Order ID','Date','Customer','Status','Revenue','Product gross profit']];
             os.forEach(o=>rows.push([getOrderNumber(o),o.date,o.igHandle,o.status,Number(o.total||0).toFixed(2),orderGrossProfit(o).toFixed(2)]));rows.push([],['Expense date','Category','Description','Amount']);ex.forEach(e=>rows.push([e.date,e.category,e.description,Number(e.amount||0).toFixed(2)]));
             const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='styve-report-'+month+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+        }
+        function renderProfitLoss() {
+            const monthInput=document.getElementById('profit-loss-month');
+            if(!monthInput)return;
+            if(!monthInput.value)monthInput.value=new Date().toISOString().slice(0,7);
+            const month=monthInput.value;
+            const soldOrders=orders.filter(o=>o.status==='Sold'&&String(o.date||'').slice(0,7)===month);
+            const monthExpenses=expenses.filter(e=>String(e.date||'').slice(0,7)===month);
+            const revenue=soldOrders.reduce((sum,o)=>sum+Number(o.total||0),0);
+            const cogs=soldOrders.reduce((sum,o)=>(o.items||[]).reduce((itemSum,item)=>{
+                const product=products.find(p=>p.id===item.productId);
+                const unitCost=Number(item.cost??product?.cost??Number(item.price||0)*.5);
+                return itemSum+unitCost*Number(item.qty||0);
+            },sum),0);
+            const gross=revenue-cogs;
+            const expenseTotal=monthExpenses.reduce((sum,e)=>sum+Number(e.amount||0),0);
+            const net=gross-expenseTotal;
+            const money=value=>'MVR '+Number(value||0).toFixed(2);
+            const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+            set('pl-revenue',money(revenue));set('pl-order-count',soldOrders.length+' sold order'+(soldOrders.length===1?'':'s'));
+            set('pl-cogs',money(cogs));set('pl-gross',money(gross));set('pl-expenses',money(expenseTotal));set('pl-net',money(net));
+            set('pl-line-revenue',money(revenue));set('pl-line-cogs',money(cogs));set('pl-line-gross',money(gross));set('pl-line-expenses',money(expenseTotal));set('pl-line-net',money(net));
+            const netEl=document.getElementById('pl-net'),lineNet=document.getElementById('pl-line-net');
+            [netEl,lineNet].forEach(el=>{if(el)el.className=el.id==='pl-net'?'text-2xl font-extrabold mt-2 '+(net<0?'text-rose-500':'text-emerald-400'):'font-extrabold '+(net<0?'text-rose-400':'text-emerald-400');});
+            const categories=['Shipping','Transport','Others'];
+            const categoryTotals=categories.map(category=>({category,total:monthExpenses.filter(e=>String(e.category||'').toLowerCase()===category.toLowerCase()).reduce((sum,e)=>sum+Number(e.amount||0),0)}));
+            const knownTotal=categoryTotals.reduce((sum,item)=>sum+item.total,0);
+            const otherTotal=monthExpenses.filter(e=>!categories.some(category=>String(e.category||'').toLowerCase()===category.toLowerCase())).reduce((sum,e)=>sum+Number(e.amount||0),0);
+            if(otherTotal>0)categoryTotals.push({category:'Other / legacy categories',total:otherTotal});
+            const categoryList=document.getElementById('pl-expense-categories');
+            if(categoryList)categoryList.innerHTML=monthExpenses.length?categoryTotals.filter(item=>item.total!==0).map(item=>'<div class="flex justify-between gap-3"><span class="text-slate-300">'+escapeBusinessText(item.category)+'</span><b class="text-amber-400">'+money(item.total)+'</b></div>').join(''):'<p class="text-xs text-slate-500">No expenses recorded for this month.</p>';
         }
         function renderAnalytics() {
             if(!document.getElementById('business-month').value)document.getElementById('business-month').value=new Date().toISOString().slice(0,7);
