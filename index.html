@@ -438,6 +438,9 @@
                 <div class="flex items-center space-x-3"><i class="fa-solid fa-boxes-stacked w-5 text-center text-amber-500"></i><span>Stock & Inventory</span></div>
                 <span id="low-stock-badge" class="hidden bg-amber-500/20 text-amber-400 text-xs font-bold px-2 py-0.5 rounded-full border border-amber-500/30">0</span>
             </button>
+            <button onclick="switchTab('stock-purchases')" id="nav-stock-purchases" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
+                <i class="fa-solid fa-truck-ramp-box w-5 text-center text-amber-500"></i><span>Stock Purchases</span>
+            </button>
             <button onclick="switchTab('expenses')" id="nav-expenses" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
                 <i class="fa-solid fa-wallet w-5 text-center text-amber-500"></i><span>Expenses</span>
             </button>
@@ -570,39 +573,48 @@
                     </div>
                 </div>
 
-                <!-- Stock purchase history: inventory acquisition, not an operating expense. -->
-                <section class="bg-slate-900 rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            </section>
+            </section>
+
+            <!-- STOCK PURCHASES TAB -->
+            <section id="tab-stock-purchases" class="tab-content hidden space-y-6">
+                <div class="bg-slate-900 rounded-2xl border border-slate-800 p-5 shadow-sm space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div><h3 class="font-bold text-base text-white">Stock Purchase History</h3><p class="text-xs text-slate-400 mt-1">Record supplier replenishments. Purchases increase stock and are kept separate from operating expenses.</p></div>
-                        <div class="text-right"><p class="text-[10px] uppercase tracking-wide text-slate-500">Recorded purchases</p><p id="stock-purchase-count" class="text-lg font-extrabold text-slate-800">0</p></div>
+                        <div><h3 class="font-bold text-base text-white">Record New Stock Purchase</h3><p class="text-xs text-slate-400 mt-1">Record supplier replenishments. Purchases automatically increase product stock and remain separate from operating expenses.</p></div>
+                        <div class="text-right"><p class="text-[10px] uppercase tracking-wide text-slate-500">Purchase records</p><p id="stock-purchase-count" class="text-lg font-extrabold text-white">0</p></div>
                     </div>
                     <form id="stock-purchase-form" onsubmit="saveStockPurchase(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                        <label class="text-xs font-semibold text-slate-500">Product
-                            <select id="stock-purchase-product" required class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"><option value="">Select product</option></select>
+                        <label class="text-xs font-semibold text-slate-400">Product
+                            <select id="stock-purchase-product" required class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 text-white px-3 py-2.5 text-sm"><option value="">Select product</option></select>
                         </label>
-                        <label class="text-xs font-semibold text-slate-500">Supplier
-                            <input id="stock-purchase-supplier" required maxlength="100" placeholder="Supplier name" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                        <label class="text-xs font-semibold text-slate-400">Supplier
+                            <input id="stock-purchase-supplier" required maxlength="100" placeholder="Supplier name" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 text-white px-3 py-2.5 text-sm">
                         </label>
-                        <label class="text-xs font-semibold text-slate-500">Purchase date
-                            <input id="stock-purchase-date" type="date" required class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                        <label class="text-xs font-semibold text-slate-400">Purchase date
+                            <input id="stock-purchase-date" type="date" required class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 text-white px-3 py-2.5 text-sm">
                         </label>
-                        <label class="text-xs font-semibold text-slate-500">Quantity received
-                            <input id="stock-purchase-qty" type="number" min="1" step="1" required placeholder="e.g. 20" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                        <label class="text-xs font-semibold text-slate-400">Quantity received
+                            <input id="stock-purchase-qty" type="number" min="1" step="1" required placeholder="e.g. 20" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 text-white px-3 py-2.5 text-sm">
                         </label>
-                        <label class="text-xs font-semibold text-slate-500">Unit cost (MVR)
-                            <input id="stock-purchase-cost" type="number" min="0" step="0.01" required placeholder="0.00" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                        <label class="text-xs font-semibold text-slate-400">Unit cost (MVR)
+                            <input id="stock-purchase-cost" type="number" min="0" step="0.01" required placeholder="0.00" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 text-white px-3 py-2.5 text-sm">
                         </label>
-                        <label class="text-xs font-semibold text-slate-500 sm:col-span-2">Notes (optional)
-                            <input id="stock-purchase-notes" maxlength="240" placeholder="Invoice number or other details" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                        <label class="text-xs font-semibold text-slate-400 sm:col-span-2">Notes (optional)
+                            <input id="stock-purchase-notes" maxlength="240" placeholder="Invoice number or other details" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 text-white px-3 py-2.5 text-sm">
                         </label>
                         <div class="flex items-end"><button type="submit" class="w-full px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold rounded-xl"><i class="fa-solid fa-boxes-stacked mr-1"></i> Record Stock Purchase</button></div>
                     </form>
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-200">
-                        <h4 class="text-sm font-bold text-slate-700">Purchase records</h4>
-                        <input id="stock-purchase-search" oninput="renderStockPurchases()" placeholder="Search product or supplier" class="w-full sm:w-64 rounded-xl border border-slate-300 px-3 py-2 text-xs">
+                </div>
+                <div class="bg-slate-900 rounded-2xl border border-slate-800 p-5 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div><h3 class="font-bold text-base text-white">Purchase History</h3><p class="text-xs text-slate-400 mt-1">Review supplier purchases, quantities and costs.</p></div>
+                        <div class="flex items-center gap-3">
+                            <div class="text-right"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total purchase value</p><p id="stock-purchase-total" class="text-lg font-extrabold text-amber-400">MVR 0.00</p></div>
+                            <input id="stock-purchase-search" oninput="renderStockPurchases()" placeholder="Search product or supplier" class="w-full sm:w-64 rounded-xl border border-slate-700 bg-slate-950 text-white px-3 py-2 text-xs">
+                        </div>
                     </div>
-                    <div id="stock-purchase-history" class="space-y-2"><p class="text-xs text-slate-500 text-center py-4">No stock purchases recorded yet.</p></div>
-                </section>
+                    <div id="stock-purchase-history" class="space-y-2"><p class="text-xs text-slate-400 text-center py-4">No stock purchases recorded yet.</p></div>
+                </div>
             </section>
 
             <!-- 3. ORDERS TAB -->
@@ -1253,7 +1265,7 @@
         }
 
         function switchTab(tabId) {
-            const allowedTabs = ['dashboard', 'inventory', 'orders', 'online-orders', 'expenses', 'analytics'];
+            const allowedTabs = ['dashboard', 'inventory', 'stock-purchases', 'orders', 'online-orders', 'expenses', 'analytics'];
             if (!allowedTabs.includes(tabId)) return;
             document.querySelectorAll('.tab-content').forEach(el => {
                 el.classList.add('hidden');
@@ -1271,10 +1283,11 @@
             nav.classList.add('bg-slate-800', 'text-white', 'active');
             nav.setAttribute('aria-current', 'page');
             const title = document.getElementById('page-title');
-            if (title) title.textContent = ({dashboard:'Dashboard Overview',inventory:'Stock & Inventory',orders:'Sales & Orders','online-orders':'Online Orders',expenses:'Expenses',analytics:'Analytics & Profit'})[tabId];
+            if (title) title.textContent = ({dashboard:'Dashboard Overview',inventory:'Stock & Inventory','stock-purchases':'Stock Purchases',orders:'Sales & Orders','online-orders':'Online Orders',expenses:'Expenses',analytics:'Analytics & Profit'})[tabId];
             if (tabId === 'dashboard') renderDashboard();
             if (tabId === 'dashboard' && cloudToken) loadOnlineOrders();
-            if (tabId === 'inventory') { renderInventory(); renderStockPurchases(); }
+            if (tabId === 'inventory') renderInventory();
+            if (tabId === 'stock-purchases') renderStockPurchases();
             if (tabId === 'orders') renderOrders();
             if (tabId === 'online-orders') loadOnlineOrders();
             if (tabId === 'expenses') renderExpenses();
@@ -1778,6 +1791,8 @@
             if(date&&!date.value)date.value=new Date().toISOString().slice(0,10);
             const count=document.getElementById('stock-purchase-count');
             if(count)count.textContent=String(stockPurchases.length);
+            const total=document.getElementById('stock-purchase-total');
+            if(total)total.textContent='MVR '+stockPurchases.reduce((sum,p)=>sum+Number(p.total||0),0).toFixed(2);
             const query=(document.getElementById('stock-purchase-search')?.value||'').trim().toLowerCase();
             const records=stockPurchases.filter(p=>(String(p.productName||'')+' '+String(p.sku||'')+' '+String(p.supplier||'')+' '+String(p.notes||'')).toLowerCase().includes(query)).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
             const list=document.getElementById('stock-purchase-history');
