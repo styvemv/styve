@@ -1660,7 +1660,13 @@
             const filtered = products.filter(p =>
                 String(p.name || '').toLowerCase().includes(search) ||
                 String(p.sku || '').toLowerCase().includes(search)
-            );
+            ).sort((a, b) => {
+                const skuA = String(a.sku || '').trim();
+                const skuB = String(b.sku || '').trim();
+                if (!skuA && skuB) return 1;
+                if (skuA && !skuB) return -1;
+                return skuA.localeCompare(skuB, undefined, { numeric: true, sensitivity: 'base' });
+            });
             const esc = value => escapeBusinessText(value);
             const imageMarkup = (p, sizeClass) => p.image
                 ? `<img src="${esc(p.image)}" alt="${esc(p.name || 'Product')}" class="${sizeClass} object-contain rounded-xl bg-white p-2" onerror="this.style.display='none'">`
