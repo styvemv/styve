@@ -1772,7 +1772,7 @@
             const select=document.getElementById('stock-purchase-product');
             if(!select)return;
             const selected=select.value;
-            select.innerHTML='<option value="">Select product</option>'+products.slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''))).map(p=>'<option value="'+String(p.id).replace(/"/g,'&quot;')+'">'+escapeBusinessText(p.name)+' · '+escapeBusinessText(p.sku||'No SKU')+'</option>').join('');
+            select.innerHTML='<option value="">Select product</option>'+products.slice().sort((a,b)=>{const skuA=String(a.sku||'').trim(),skuB=String(b.sku||'').trim();if(!skuA&&skuB)return 1;if(skuA&&!skuB)return -1;return skuA.localeCompare(skuB,undefined,{numeric:true,sensitivity:'base'});}).map(p=>'<option value="'+String(p.id).replace(/"/g,'&quot;')+'">'+escapeBusinessText(p.sku||'No SKU')+' · '+escapeBusinessText(p.name)+'</option>').join('');
             if(products.some(p=>String(p.id)===String(selected)))select.value=selected;
             const date=document.getElementById('stock-purchase-date');
             if(date&&!date.value)date.value=new Date().toISOString().slice(0,10);
