@@ -441,6 +441,9 @@
             <button onclick="switchTab('analytics')" id="nav-analytics" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
                 <i class="fa-solid fa-chart-line w-5 text-center text-emerald-500"></i><span>Analytics & Profit</span>
             </button>
+            <button onclick="switchTab('expenses')" id="nav-expenses" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
+                <i class="fa-solid fa-wallet w-5 text-center text-amber-500"></i><span>Expenses</span>
+            </button>
         </nav>
 
         <div class="p-4 border-t border-slate-800/80 bg-slate-900/50 space-y-3">
@@ -639,6 +642,33 @@
                 </div>
             </section>
 
+            <!-- EXPENSES TAB -->
+            <section id="tab-expenses" class="tab-content hidden space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800"><p class="text-xs text-slate-400">All-time expenses</p><p id="expenses-total-all" class="text-xl font-bold text-white mt-2">MVR 0.00</p></div>
+                    <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800"><p class="text-xs text-slate-400">This month</p><p id="expenses-total-month" class="text-xl font-bold text-amber-400 mt-2">MVR 0.00</p></div>
+                    <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800"><p class="text-xs text-slate-400">Recorded entries</p><p id="expenses-count" class="text-xl font-bold text-white mt-2">0</p></div>
+                </div>
+                                    <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-4">
+                        <div><h3 class="font-bold text-white">Record an expense</h3><p class="text-xs text-slate-400">Add rent, delivery, shipping, packaging, marketing and other business costs.</p></div>
+                        <form id="expense-form" onsubmit="saveExpense(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <input id="expense-description" required maxlength="80" placeholder="Expense description" class="sm:col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                            <select id="expense-category" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"><option>Rent</option><option>Delivery</option><option>Shipping</option><option>Packaging</option><option>Marketing</option><option>Utilities</option><option>Other</option></select>
+                            <input id="expense-amount" type="number" min="0.01" step="0.01" required placeholder="Amount (MVR)" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                            <input id="expense-date" type="date" required class="sm:col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                            <button class="sm:col-span-2 bg-pink-600 hover:bg-pink-500 text-white rounded-lg py-2.5 text-sm font-bold">Save expense</button>
+                        </form>
+                        <div><h4 class="text-xs font-bold text-slate-300 mb-2">Expenses for selected month</h4><div id="business-expense-list" class="space-y-2"></div></div>
+
+                <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div><h3 class="font-bold text-white">All recorded expenses</h3><p class="text-xs text-slate-400">Complete expense history, newest first.</p></div>
+                        <input id="expenses-search" type="search" placeholder="Search description or category" oninput="renderExpenses()" class="w-full sm:w-72 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                    </div>
+                    <div id="expenses-history" class="space-y-2"></div>
+                </div>
+            </section>
+
             <!-- 5. ANALYTICS TAB -->
             <section id="tab-analytics" class="tab-content hidden space-y-6">
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -648,19 +678,7 @@
                     <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800"><p class="text-xs text-slate-400">Estimated net profit</p><p id="biz-net-profit" class="text-xl font-bold text-pink-400 mt-2">MVR 0.00</p></div>
                 </div>
                 <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800">
-                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4"><div><h3 class="font-bold text-white">Monthly performance</h3><p class="text-xs text-slate-400">Revenue compared with product cost and expenses</p></div><div class="flex gap-2"><input id="business-month" type="month" class="bg-slate-950 border border-slate-700 text-white rounded-lg px-3 py-2 text-xs" onchange="renderBusinessInsights()"><button onclick="downloadMonthlyReport()" class="px-3 py-2 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-xs font-bold"><i class="fa-solid fa-download mr-1"></i>Download report</button></div></div>
-                    <div id="business-month-bars" class="space-y-4"></div>
-                    <div class="flex flex-wrap gap-4 mt-4 text-[11px] text-slate-400"><span>■ Revenue</span><span>■ Product cost</span><span>■ Expenses</span></div>
-                </div>
-                <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                    <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-4">
-                        <div><h3 class="font-bold text-white">Record an expense</h3><p class="text-xs text-slate-400">Rent, delivery, shipping, packaging, marketing and other business costs</p></div>
-                        <form id="expense-form" onsubmit="saveExpense(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <input id="expense-description" required maxlength="80" placeholder="Expense description" class="sm:col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
-                            <select id="expense-category" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"><option>Rent</option><option>Delivery</option><option>Shipping</option><option>Packaging</option><option>Marketing</option><option>Utilities</option><option>Other</option></select>
-                            <input id="expense-amount" type="number" min="0.01" step="0.01" required placeholder="Amount (MVR)" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
-                            <input id="expense-date" type="date" required class="sm:col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
-                            <button class="sm:col-span-2 bg-pink-600 hover:bg-pink-500 text-white rounded-lg py-2.5 text-sm font-bold">Save expense</button>
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4"><div><h3 class="font-bold text-white">Monthly performance</h3><p class="text-xs text-slate-400">Revenue compared with product cost and expenses</p></div><div class="flex gap-2"><input id="business-month" type="month" class="bg-slate-950 border border-slate-700 text-white rounded-lg px-3 py-2 text-xs" onchange="renderBusinessInsights()"><button onclick="downloadMonthlyReport()" class="px-3 py-2 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-xs font-bold"><i class="fa-solid fa-download mr-1"></i>Download report</button></d      <button class="sm:col-span-2 bg-pink-600 hover:bg-pink-500 text-white rounded-lg py-2.5 text-sm font-bold">Save expense</button>
                         </form>
                         <div><h4 class="text-xs font-bold text-slate-300 mb-2">Expenses for selected month</h4><div id="business-expense-list" class="space-y-2"></div></div>
                     </div>
@@ -1195,7 +1213,7 @@
         }
 
         function switchTab(tabId) {
-            const allowedTabs = ['dashboard', 'inventory', 'orders', 'online-orders', 'analytics'];
+            const allowedTabs = ['dashboard', 'inventory', 'orders', 'online-orders', 'expenses', 'analytics'];
             if (!allowedTabs.includes(tabId)) return;
             document.querySelectorAll('.tab-content').forEach(el => {
                 el.classList.add('hidden');
@@ -1213,12 +1231,13 @@
             nav.classList.add('bg-slate-800', 'text-white', 'active');
             nav.setAttribute('aria-current', 'page');
             const title = document.getElementById('page-title');
-            if (title) title.textContent = ({dashboard:'Dashboard Overview',inventory:'Stock & Inventory',orders:'Sales & Orders','online-orders':'Online Orders',analytics:'Analytics & Profit'})[tabId];
+            if (title) title.textContent = ({dashboard:'Dashboard Overview',inventory:'Stock & Inventory',orders:'Sales & Orders','online-orders':'Online Orders',expenses:'Expenses',analytics:'Analytics & Profit'})[tabId];
             if (tabId === 'dashboard') renderDashboard();
             if (tabId === 'dashboard' && cloudToken) loadOnlineOrders();
             if (tabId === 'inventory') renderInventory();
             if (tabId === 'orders') renderOrders();
             if (tabId === 'online-orders') loadOnlineOrders();
+            if (tabId === 'expenses') renderExpenses();
             if (tabId === 'analytics') renderAnalytics();
             document.querySelector('main')?.scrollTo({top:0,behavior:'auto'});
             document.getElementById('sidebar')?.classList.add('-translate-x-full');
@@ -2534,9 +2553,24 @@ if(format==='jpeg'){
         function saveExpense(e) {
             e.preventDefault();const amount=Number(document.getElementById('expense-amount').value);if(!Number.isFinite(amount)||amount<=0){toast('Enter a valid expense amount');return;}
             expenses.unshift({id:'EXP-'+Date.now(),description:document.getElementById('expense-description').value.trim(),category:document.getElementById('expense-category').value,amount,date:document.getElementById('expense-date').value});
-            saveState();document.getElementById('expense-form').reset();document.getElementById('expense-date').value=new Date().toISOString().slice(0,10);renderBusinessInsights();toast('Expense saved');
+            saveState();document.getElementById('expense-form').reset();document.getElementById('expense-date').value=new Date().toISOString().slice(0,10);renderExpenses();renderBusinessInsights();toast('Expense saved');
         }
-        function deleteExpense(id) { confirmDialog('Delete this expense record?',()=>{expenses=expenses.filter(e=>e.id!==id);saveState();renderBusinessInsights();toast('Expense deleted');}); }
+        function deleteExpense(id) { confirmDialog('Delete this expense record?',()=>{expenses=expenses.filter(e=>e.id!==id);saveState();renderExpenses();renderBusinessInsights();toast('Expense deleted');}); }
+        function renderExpenses() {
+            const formDate=document.getElementById('expense-date');
+            if(formDate&&!formDate.value)formDate.value=new Date().toISOString().slice(0,10);
+            const now=new Date(),monthKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+            const total=expenses.reduce((sum,e)=>sum+Number(e.amount||0),0);
+            const monthTotal=expenses.filter(e=>String(e.date||'').slice(0,7)===monthKey).reduce((sum,e)=>sum+Number(e.amount||0),0);
+            const all=document.getElementById('expenses-total-all'),month=document.getElementById('expenses-total-month'),count=document.getElementById('expenses-count');
+            if(all)all.textContent='MVR '+total.toFixed(2);
+            if(month)month.textContent='MVR '+monthTotal.toFixed(2);
+            if(count)count.textContent=String(expenses.length);
+            const query=(document.getElementById('expenses-search')?.value||'').trim().toLowerCase();
+            const filtered=expenses.filter(e=>(String(e.description||'')+' '+String(e.category||'')).toLowerCase().includes(query)).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+            const list=document.getElementById('expenses-history');
+            if(list)list.innerHTML=filtered.length?filtered.map(e=>`<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950 rounded-xl p-3 border border-slate-800"><div class="min-w-0"><p class="text-sm text-white font-semibold break-words">${escapeBusinessText(e.description)}</p><p class="text-xs text-slate-400 mt-1">${escapeBusinessText(e.category)} · ${escapeBusinessText(e.date)}</p></div><div class="flex items-center justify-between sm:justify-end gap-4"><b class="text-sm text-amber-400 whitespace-nowrap">MVR ${Number(e.amount||0).toFixed(2)}</b><button onclick="deleteExpense('${String(e.id).replace(/'/g,"&#39;")}')" class="text-rose-400 text-xs font-semibold px-3 py-2 rounded-lg hover:bg-rose-500/10">Delete</button></div></div>`).join(''):'<p class="text-sm text-slate-500 text-center py-6">No expenses recorded yet.</p>';
+        }
         function downloadMonthlyReport() {
             const month=selectedBusinessMonth(),os=monthOrders(month),revenue=os.reduce((a,o)=>a+Number(o.total||0),0),gross=os.reduce((a,o)=>a+orderGrossProfit(o),0),ex=expenses.filter(e=>String(e.date||'').slice(0,7)===month),expenseTotal=ex.reduce((a,e)=>a+Number(e.amount||0),0);
             const rows=[['Styve Monthly Business Report',month],['Metric','MVR'],['Revenue',revenue.toFixed(2)],['Product gross profit',gross.toFixed(2)],['Operating expenses',expenseTotal.toFixed(2)],['Estimated net profit',(gross-expenseTotal).toFixed(2)],[],['Order ID','Date','Customer','Status','Revenue','Product gross profit']];
