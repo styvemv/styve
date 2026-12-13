@@ -426,10 +426,6 @@
             <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-item active w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
                 <i class="fa-solid fa-chart-pie w-5 text-center text-pink-500"></i><span>Dashboard</span>
             </button>
-            <button onclick="switchTab('inventory')" id="nav-inventory" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
-                <div class="flex items-center space-x-3"><i class="fa-solid fa-boxes-stacked w-5 text-center text-amber-500"></i><span>Stock & Inventory</span></div>
-                <span id="low-stock-badge" class="hidden bg-amber-500/20 text-amber-400 text-xs font-bold px-2 py-0.5 rounded-full border border-amber-500/30">0</span>
-            </button>
             <button onclick="switchTab('orders')" id="nav-orders" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
                 <div class="flex items-center space-x-3"><i class="fa-solid fa-bag-shopping w-5 text-center text-indigo-500"></i><span>Sales & Orders</span></div>
                 <span id="pending-orders-badge" class="bg-indigo-500/20 text-indigo-400 text-xs font-bold px-2 py-0.5 rounded-full border border-indigo-500/30">0</span>
@@ -438,11 +434,15 @@
                 <div class="flex items-center space-x-3"><i class="fa-solid fa-globe w-5 text-center text-emerald-500"></i><span>Online Orders</span></div>
                 <span id="online-orders-badge" class="hidden bg-emerald-500/20 text-emerald-600 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
             </button>
-            <button onclick="switchTab('analytics')" id="nav-analytics" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
-                <i class="fa-solid fa-chart-line w-5 text-center text-emerald-500"></i><span>Analytics & Profit</span>
+            <button onclick="switchTab('inventory')" id="nav-inventory" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
+                <div class="flex items-center space-x-3"><i class="fa-solid fa-boxes-stacked w-5 text-center text-amber-500"></i><span>Stock & Inventory</span></div>
+                <span id="low-stock-badge" class="hidden bg-amber-500/20 text-amber-400 text-xs font-bold px-2 py-0.5 rounded-full border border-amber-500/30">0</span>
             </button>
             <button onclick="switchTab('expenses')" id="nav-expenses" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
                 <i class="fa-solid fa-wallet w-5 text-center text-amber-500"></i><span>Expenses</span>
+            </button>
+            <button onclick="switchTab('analytics')" id="nav-analytics" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
+                <i class="fa-solid fa-chart-line w-5 text-center text-emerald-500"></i><span>Analytics & Profit</span>
             </button>
         </nav>
 
