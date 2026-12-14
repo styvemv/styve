@@ -510,6 +510,15 @@
                         <h3 id="stat-avg-margin" class="text-xl sm:text-2xl font-bold text-white mt-1">0%</h3>
                         <span class="text-xs text-pink-400 mt-2 block">Across catalog</span>
                     </div>
+                    <div class="bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-800 shadow-sm">
+                        <p id="previous-year-profit-label" class="text-xs font-semibold text-slate-400 uppercase">Previous Year Net Profit</p>
+                        <h3 id="previous-year-profit-value" class="text-xl sm:text-2xl font-bold text-emerald-400 mt-1">MVR 0.00</h3>
+                        <form onsubmit="savePreviousYearProfit(event)" class="mt-3 flex gap-2">
+                            <input id="previous-year-profit-input" type="number" min="0" step="0.01" required placeholder="Enter profit (MVR)" class="min-w-0 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-xs text-white">
+                            <button type="submit" class="bg-pink-600 hover:bg-pink-500 text-white rounded-lg px-3 py-2 text-xs font-bold whitespace-nowrap">Save</button>
+                        </form>
+                        <p id="previous-year-profit-note" class="text-[10px] text-slate-500 mt-2">Manual historical figure · does not affect current records</p>
+                    </div>
                 </div>
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div class="lg:col-span-2 bg-slate-900 rounded-2xl p-5 border border-slate-800 flex flex-col shadow-sm">
@@ -977,7 +986,7 @@
             indicator.title = 'Styve cloud sync status: ' + state[0];
         }
 
-        function cloudSnapshot() { return { products, orders, chats, expenses, stockPurchases, historicalMonthly, onlineDeliverySentIds, onlineCustomerSentIds, schemaVersion: 1, updatedAt: new Date().toISOString() }; }
+        function cloudSnapshot() { return { products, orders, chats, expenses, stockPurchases, historicalMonthly, previousYearProfit, onlineDeliverySentIds, onlineCustomerSentIds, schemaVersion: 1, updatedAt: new Date().toISOString() }; }
         async function styveCloudRequest(action, data) {
             const response = await fetch(STYVE_SYNC_URL, {
                 method: 'POST',
@@ -1064,6 +1073,7 @@
             if (Array.isArray(data.expenses)) expenses = data.expenses;
             if (Array.isArray(data.stockPurchases)) stockPurchases = data.stockPurchases;
             if (Array.isArray(data.historicalMonthly)) historicalMonthly = data.historicalMonthly;
+            if (data.previousYearProfit && typeof data.previousYearProfit === 'object') previousYearProfit = data.previousYearProfit;
             if (Array.isArray(data.onlineDeliverySentIds)) onlineDeliverySentIds = data.onlineDeliverySentIds.map(String);
             if (Array.isArray(data.onlineCustomerSentIds)) onlineCustomerSentIds = data.onlineCustomerSentIds.map(String);
             localStorage.setItem('styve-online-delivery-sent', JSON.stringify(onlineDeliverySentIds));
@@ -1075,6 +1085,7 @@
             localStorage.setItem('ig_expenses', JSON.stringify(expenses));
             localStorage.setItem('ig_stock_purchases', JSON.stringify(stockPurchases));
             localStorage.setItem('ig_historical_monthly', JSON.stringify(historicalMonthly));
+            localStorage.setItem('ig_previous_year_profit', JSON.stringify(previousYearProfit));
             refreshAll(); renderInbox();
             if (!document.getElementById('tab-analytics').classList.contains('hidden')) renderAnalytics();
         }
@@ -1219,6 +1230,7 @@
         let expenses = loadKey('ig_expenses', []);
         let stockPurchases = loadKey('ig_stock_purchases', []);
         let historicalMonthly = loadKey('ig_historical_monthly', []);
+        let previousYearProfit = (() => { try { return JSON.parse(localStorage.getItem('ig_previous_year_profit')) || null; } catch(e) { return null; } })();
         let activeChatId = chats[0]?.id || null;
         let orderCart = [];
 
@@ -1259,6 +1271,7 @@
                 localStorage.setItem('ig_expenses', JSON.stringify(expenses));
                 localStorage.setItem('ig_stock_purchases', JSON.stringify(stockPurchases));
                 localStorage.setItem('ig_historical_monthly', JSON.stringify(historicalMonthly));
+                localStorage.setItem('ig_previous_year_profit', JSON.stringify(previousYearProfit));
                 updateBadges();
                 if (cloudReady) scheduleCloudSave();
                 else setCloudSyncIndicator('local');
@@ -1608,6 +1621,25 @@
             document.getElementById('dashboard-order-details-modal').classList.add('hidden');
         }
 
+        function renderPreviousYearProfit() {
+            const label=document.getElementById('previous-year-profit-label');
+            const value=document.getElementById('previous-year-profit-value');
+            const input=document.getElementById('previous-year-profit-input');
+            const year=previousYearProfit?.year||new Date().getFullYear()-1;
+            if(label)label.textContent=year+' Net Profit';
+            if(value)value.textContent='MVR '+Number(previousYearProfit?.amount||0).toFixed(2);
+            if(input&&document.activeElement!==input)input.value=previousYearProfit?.amount??'';
+        }
+        function savePreviousYearProfit(event) {
+            event.preventDefault();
+            const input=document.getElementById('previous-year-profit-input');
+            const amount=Number(input?.value);
+            if(!Number.isFinite(amount)||amount<0){toast('Enter a valid profit amount.');return;}
+            previousYearProfit={year:new Date().getFullYear()-1,amount};
+            saveState();renderPreviousYearProfit();
+            toast('Previous year profit saved.');
+        }
+
         function renderDashboard() {
             const totalRev = orders.reduce((s, o) => o.status !== 'Cancelled' ? s + o.total : s, 0);
             let totalProfit = 0;
@@ -1627,6 +1659,7 @@
             document.getElementById('stat-pending-orders').textContent = `${orders.filter(o => o.status === 'Pending' || o.status === 'Paid').length} Pending`;
             document.getElementById('stat-low-stock-count').textContent = `${products.filter(p => p.stock <= 5).length} Items Low`;
             document.getElementById('stat-avg-margin').textContent = totalRev > 0 ? `${((totalProfit / totalRev) * 100).toFixed(1)}%` : '0%';
+            renderPreviousYearProfit();
 
             const tbody = document.getElementById('recent-orders-tbody');
             const recentOrders = [
