@@ -444,6 +444,9 @@
             <button onclick="switchTab('expenses')" id="nav-expenses" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
                 <i class="fa-solid fa-wallet w-5 text-center text-amber-500"></i><span>Expenses</span>
             </button>
+            <button onclick="switchTab('historical-records')" id="nav-historical-records" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
+                <i class="fa-solid fa-calendar-days w-5 text-center text-sky-400"></i><span>Historical Records</span>
+            </button>
             <button onclick="switchTab('profit-loss')" id="nav-profit-loss" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/60 transition">
                 <i class="fa-solid fa-scale-balanced w-5 text-center text-emerald-500"></i><span>Profit &amp; Loss</span>
             </button>
@@ -718,6 +721,16 @@
                 </div>
             </section>
 
+            <!-- HISTORICAL MONTHLY RECORDS TAB -->
+            <section id="tab-historical-records" class="tab-content hidden space-y-6">
+                <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800">
+                    <h3 class="font-bold text-white text-lg">Historical Monthly Records · January–October 2026</h3>
+                    <p class="text-xs text-slate-400 mt-1">Enter monthly sales revenue and operating expenses. Product costs are not required; these records will not change stock or stock purchases.</p>
+                    <p class="text-xs text-sky-600 mt-2">November 2026 onwards continues to use your normal Styve orders and expense entries.</p>
+                </div>
+                <div id="historical-month-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+            </section>
+
             <!-- PROFIT & LOSS TAB -->
             <section id="tab-profit-loss" class="tab-content hidden space-y-6">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -964,7 +977,7 @@
             indicator.title = 'Styve cloud sync status: ' + state[0];
         }
 
-        function cloudSnapshot() { return { products, orders, chats, expenses, stockPurchases, onlineDeliverySentIds, onlineCustomerSentIds, schemaVersion: 1, updatedAt: new Date().toISOString() }; }
+        function cloudSnapshot() { return { products, orders, chats, expenses, stockPurchases, historicalMonthly, onlineDeliverySentIds, onlineCustomerSentIds, schemaVersion: 1, updatedAt: new Date().toISOString() }; }
         async function styveCloudRequest(action, data) {
             const response = await fetch(STYVE_SYNC_URL, {
                 method: 'POST',
@@ -1050,6 +1063,7 @@
             if (Array.isArray(data.chats)) chats = data.chats;
             if (Array.isArray(data.expenses)) expenses = data.expenses;
             if (Array.isArray(data.stockPurchases)) stockPurchases = data.stockPurchases;
+            if (Array.isArray(data.historicalMonthly)) historicalMonthly = data.historicalMonthly;
             if (Array.isArray(data.onlineDeliverySentIds)) onlineDeliverySentIds = data.onlineDeliverySentIds.map(String);
             if (Array.isArray(data.onlineCustomerSentIds)) onlineCustomerSentIds = data.onlineCustomerSentIds.map(String);
             localStorage.setItem('styve-online-delivery-sent', JSON.stringify(onlineDeliverySentIds));
@@ -1060,6 +1074,7 @@
             localStorage.setItem('ig_chats', JSON.stringify(chats));
             localStorage.setItem('ig_expenses', JSON.stringify(expenses));
             localStorage.setItem('ig_stock_purchases', JSON.stringify(stockPurchases));
+            localStorage.setItem('ig_historical_monthly', JSON.stringify(historicalMonthly));
             refreshAll(); renderInbox();
             if (!document.getElementById('tab-analytics').classList.contains('hidden')) renderAnalytics();
         }
@@ -1203,6 +1218,7 @@
         let chats = loadKey('ig_chats', initialChats);
         let expenses = loadKey('ig_expenses', []);
         let stockPurchases = loadKey('ig_stock_purchases', []);
+        let historicalMonthly = loadKey('ig_historical_monthly', []);
         let activeChatId = chats[0]?.id || null;
         let orderCart = [];
 
@@ -1242,6 +1258,7 @@
                 localStorage.setItem('ig_chats', JSON.stringify(chats));
                 localStorage.setItem('ig_expenses', JSON.stringify(expenses));
                 localStorage.setItem('ig_stock_purchases', JSON.stringify(stockPurchases));
+                localStorage.setItem('ig_historical_monthly', JSON.stringify(historicalMonthly));
                 updateBadges();
                 if (cloudReady) scheduleCloudSave();
                 else setCloudSyncIndicator('local');
@@ -1279,12 +1296,13 @@
 
         function resetFullApp() {
             confirmDialog("Reset all products, orders, and chats to default state?", () => {
-                ['ig_products', 'ig_orders', 'ig_chats', 'ig_expenses', 'ig_stock_purchases'].forEach(key => localStorage.removeItem(key));
+                ['ig_products', 'ig_orders', 'ig_chats', 'ig_expenses', 'ig_stock_purchases', 'ig_historical_monthly'].forEach(key => localStorage.removeItem(key));
                 products = [...initialProducts];
                 orders = [...initialOrders];
                 chats = [...initialChats];
                 expenses = [];
                 stockPurchases = [];
+                historicalMonthly = [];
                 saveState();
                 refreshAll();
                 toast("App reset to default state");
@@ -1300,7 +1318,7 @@
         }
 
         function switchTab(tabId) {
-            const allowedTabs = ['dashboard', 'inventory', 'stock-purchases', 'orders', 'online-orders', 'expenses', 'profit-loss', 'analytics'];
+            const allowedTabs = ['dashboard', 'inventory', 'stock-purchases', 'orders', 'online-orders', 'expenses', 'historical-records', 'profit-loss', 'analytics'];
             if (!allowedTabs.includes(tabId)) return;
             document.querySelectorAll('.tab-content').forEach(el => {
                 el.classList.add('hidden');
@@ -1318,7 +1336,7 @@
             nav.classList.add('bg-slate-800', 'text-white', 'active');
             nav.setAttribute('aria-current', 'page');
             const title = document.getElementById('page-title');
-            if (title) title.textContent = ({dashboard:'Dashboard Overview',inventory:'Stock & Inventory','stock-purchases':'Stock Purchases',orders:'Sales & Orders','online-orders':'Online Orders',expenses:'Expenses','profit-loss':'Profit & Loss',analytics:'Analytics & Profit'})[tabId];
+            if (title) title.textContent = ({dashboard:'Dashboard Overview',inventory:'Stock & Inventory','stock-purchases':'Stock Purchases',orders:'Sales & Orders','online-orders':'Online Orders',expenses:'Expenses','historical-records':'Historical Records','profit-loss':'Profit & Loss',analytics:'Analytics & Profit'})[tabId];
             if (tabId === 'dashboard') renderDashboard();
             if (tabId === 'dashboard' && cloudToken) loadOnlineOrders();
             if (tabId === 'inventory') renderInventory();
@@ -1326,6 +1344,7 @@
             if (tabId === 'orders') renderOrders();
             if (tabId === 'online-orders') loadOnlineOrders();
             if (tabId === 'expenses') renderExpenses();
+            if (tabId === 'historical-records') renderHistoricalRecords();
             if (tabId === 'profit-loss') renderProfitLoss();
             if (tabId === 'analytics') renderAnalytics();
             document.querySelector('main')?.scrollTo({top:0,behavior:'auto'});
@@ -2681,7 +2700,7 @@ if(format==='jpeg'){
             if(!input)return new Date().toISOString().slice(0,7);
             const now=new Date(),currentMonth=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
             const selected=input.value||currentMonth;
-            const dates=[...orders.map(o=>o.date),...expenses.map(e=>e.date)].filter(Boolean).map(d=>String(d).slice(0,7)).filter(m=>/^\\d{4}-\\d{2}$/.test(m));
+            const dates=[...orders.map(o=>o.date),...expenses.map(e=>e.date),...historicalMonthly.map(r=>r.month)].filter(Boolean).map(d=>String(d).slice(0,7)).filter(m=>/^\\d{4}-\\d{2}$/.test(m));
             const earliest=dates.length?dates.reduce((a,b)=>a<b?a:b):currentMonth;
             const options=[];
             for(let d=new Date(now.getFullYear(),now.getMonth(),1);;d.setMonth(d.getMonth()-1)){
@@ -2693,20 +2712,53 @@ if(format==='jpeg'){
             input.value=options.some(item=>item.value===selected)?selected:currentMonth;
             return input.value;
         }
+        function historicalMonth(month) { return historicalMonthly.find(record=>record.month===month) || null; }
+        function historicalExpenseTotal(record) { return ['shipping','transport','others'].reduce((sum,key)=>sum+Number(record?.[key]||0),0); }
         function monthOrders(month) { return orders.filter(o=>o.status!=='Cancelled'&&String(o.date||'').slice(0,7)===month); }
+        function renderHistoricalRecords() {
+            const container=document.getElementById('historical-month-list'); if(!container)return;
+            const months=Array.from({length:10},(_,index)=>'2026-'+String(index+1).padStart(2,'0'));
+            const labels=months.map(month=>({month,label:new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'})}));
+            container.innerHTML=labels.map(({month,label})=>{
+                const record=historicalMonth(month)||{};
+                const expensesTotal=historicalExpenseTotal(record);
+                const balance=Number(record.sales||0)-expensesTotal;
+                return `<form onsubmit="saveHistoricalMonth(event,'${month}')" class="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-3">
+                    <div class="flex items-center justify-between gap-2"><h4 class="font-bold text-white">${label}</h4><span class="text-[10px] text-slate-500">Historical</span></div>
+                    <label class="block text-xs text-slate-400">Sales revenue (MVR)<input name="sales" type="number" min="0" step="0.01" required value="${Number(record.sales||0)}" placeholder="0.00" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></label>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <label class="text-xs text-slate-400">Shipping<input name="shipping" type="number" min="0" step="0.01" value="${Number(record.shipping||0)}" placeholder="0.00" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></label>
+                        <label class="text-xs text-slate-400">Transport<input name="transport" type="number" min="0" step="0.01" value="${Number(record.transport||0)}" placeholder="0.00" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></label>
+                        <label class="text-xs text-slate-400">Others<input name="others" type="number" min="0" step="0.01" value="${Number(record.others||0)}" placeholder="0.00" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></label>
+                    </div>
+                    <div class="flex items-center justify-between gap-3 border-t border-slate-800 pt-3"><div><p class="text-[10px] text-slate-500">Balance after expenses</p><b class="${balance<0?'text-rose-400':'text-emerald-400'}">MVR ${balance.toFixed(2)}</b></div><button type="submit" class="bg-pink-600 hover:bg-pink-500 text-white rounded-lg px-4 py-2 text-xs font-bold">Save month</button></div>
+                </form>`;
+            }).join('');
+        }
+        function saveHistoricalMonth(event,month) {
+            event.preventDefault();const form=event.currentTarget,values=new FormData(form);
+            const record={month,sales:Math.max(0,Number(values.get('sales')||0)),shipping:Math.max(0,Number(values.get('shipping')||0)),transport:Math.max(0,Number(values.get('transport')||0)),others:Math.max(0,Number(values.get('others')||0))};
+            const index=historicalMonthly.findIndex(item=>item.month===month);
+            if(index>=0)historicalMonthly[index]=record;else historicalMonthly.push(record);
+            saveState();renderHistoricalRecords();renderProfitLoss();
+            if(document.getElementById('tab-analytics')&&!document.getElementById('tab-analytics').classList.contains('hidden'))renderAnalytics();
+            toast('Historical figures saved for '+new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'}));
+        }
         function orderGrossProfit(order) {
             return (order.items||[]).reduce((sum,item)=>{const p=products.find(x=>x.id===item.productId);const cost=Number(item.cost??p?.cost??Number(item.price||0)*.5);return sum+(Number(item.price||0)-cost)*Number(item.qty||0);},0);
         }
         function escapeBusinessText(v) { return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
         function renderBusinessInsights() {
             const month=selectedBusinessMonth(), sales=monthOrders(month), revenue=sales.reduce((a,o)=>a+Number(o.total||0),0), gross=sales.reduce((a,o)=>a+orderGrossProfit(o),0);
-            const monthExpenses=expenses.filter(e=>String(e.date||'').slice(0,7)===month), expenseTotal=monthExpenses.reduce((a,e)=>a+Number(e.amount||0),0);
-            document.getElementById('biz-month-revenue').textContent='MVR '+revenue.toFixed(2);
-            document.getElementById('biz-gross-profit').textContent='MVR '+gross.toFixed(2);
+            const historical=historicalMonth(month);
+            const monthExpenses=expenses.filter(e=>String(e.date||'').slice(0,7)===month), expenseTotal=historical?historicalExpenseTotal(historical):monthExpenses.reduce((a,e)=>a+Number(e.amount||0),0);
+            const displayedRevenue=historical?Number(historical.sales||0):revenue, displayedGross=historical?displayedRevenue:gross;
+            document.getElementById('biz-month-revenue').textContent='MVR '+displayedRevenue.toFixed(2);
+            document.getElementById('biz-gross-profit').textContent='MVR '+displayedGross.toFixed(2);
             document.getElementById('biz-expenses').textContent='MVR '+expenseTotal.toFixed(2);
-            document.getElementById('biz-net-profit').textContent='MVR '+(gross-expenseTotal).toFixed(2);
+            document.getElementById('biz-net-profit').textContent='MVR '+(displayedGross-expenseTotal).toFixed(2);
             const months=[];for(let n=5;n>=0;n--){const d=new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1-n,1);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));}
-            const stats=months.map(m=>{const os=monthOrders(m),rev=os.reduce((a,o)=>a+Number(o.total||0),0),gp=os.reduce((a,o)=>a+orderGrossProfit(o),0),ex=expenses.filter(e=>String(e.date||'').slice(0,7)===m).reduce((a,e)=>a+Number(e.amount||0),0);return {m,rev,cost:rev-gp,ex};});
+            const stats=months.map(m=>{const os=monthOrders(m),hist=historicalMonth(m),rev=hist?Number(hist.sales||0):os.reduce((a,o)=>a+Number(o.total||0),0),gp=hist?rev:os.reduce((a,o)=>a+orderGrossProfit(o),0),ex=hist?historicalExpenseTotal(hist):expenses.filter(e=>String(e.date||'').slice(0,7)===m).reduce((a,e)=>a+Number(e.amount||0),0);return {m,rev,cost:rev-gp,ex};});
             const max=Math.max(1,...stats.flatMap(x=>[x.rev,x.cost,x.ex]));
             document.getElementById('business-month-bars').innerHTML=stats.map(x=>`<div><div class="flex justify-between text-xs mb-1"><span class="text-slate-300">${new Date(Number(x.m.slice(0,4)),Number(x.m.slice(5,7))-1,1).toLocaleString('en',{month:'short',year:'numeric'})}</span><span class="text-slate-400">MVR ${x.rev.toFixed(0)}</span></div><div class="flex h-3 rounded-full overflow-hidden bg-slate-800"><span title="Revenue" style="width:${x.rev/max*100}%;background:#db2777"></span><span title="Product cost" style="width:${x.cost/max*100}%;background:#64748b"></span><span title="Expenses" style="width:${x.ex/max*100}%;background:#f59e0b"></span></div></div>`).join('');
             document.getElementById('business-expense-list').innerHTML=monthExpenses.length?monthExpenses.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<div class="flex items-center justify-between gap-3 bg-slate-950 rounded-lg p-3"><div class="min-w-0"><p class="text-xs text-white font-semibold truncate">${escapeBusinessText(e.description)}</p><p class="text-[10px] text-slate-500">${escapeBusinessText(e.category)} · ${escapeBusinessText(e.date)}</p></div><div class="flex items-center gap-3"><b class="text-xs text-amber-400 whitespace-nowrap">MVR ${Number(e.amount).toFixed(2)}</b><button onclick="deleteExpense('${e.id}')" class="text-rose-400 text-xs">✕</button></div></div>`).join(''):'<p class="text-xs text-slate-500">No expenses recorded for this month.</p>';
@@ -2760,30 +2812,31 @@ if(format==='jpeg'){
             monthInput.value=options.some(item=>item.value===selectedMonth)?selectedMonth:currentMonth;
             const month=monthInput.value;
             const soldOrders=orders.filter(o=>o.status==='Sold'&&String(o.date||'').slice(0,7)===month);
+            const historical=historicalMonth(month);
             const monthExpenses=expenses.filter(e=>String(e.date||'').slice(0,7)===month);
-            const revenue=soldOrders.reduce((sum,o)=>sum+Number(o.total||0),0);
-            const cogs=soldOrders.reduce((sum,o)=>(o.items||[]).reduce((itemSum,item)=>{
+            const revenue=historical?Number(historical.sales||0):soldOrders.reduce((sum,o)=>sum+Number(o.total||0),0);
+            const cogs=historical?0:soldOrders.reduce((sum,o)=>(o.items||[]).reduce((itemSum,item)=>{
                 const product=products.find(p=>p.id===item.productId);
                 const unitCost=Number(item.cost??product?.cost??Number(item.price||0)*.5);
                 return itemSum+unitCost*Number(item.qty||0);
             },sum),0);
             const gross=revenue-cogs;
-            const expenseTotal=monthExpenses.reduce((sum,e)=>sum+Number(e.amount||0),0);
+            const expenseTotal=historical?historicalExpenseTotal(historical):monthExpenses.reduce((sum,e)=>sum+Number(e.amount||0),0);
             const net=gross-expenseTotal;
             const money=value=>'MVR '+Number(value||0).toFixed(2);
             const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
-            set('pl-revenue',money(revenue));set('pl-order-count',soldOrders.length+' sold order'+(soldOrders.length===1?'':'s'));
+            set('pl-revenue',money(revenue));set('pl-order-count',historical?'Historical monthly total · product costs not entered':soldOrders.length+' sold order'+(soldOrders.length===1?'':'s'));
             set('pl-cogs',money(cogs));set('pl-gross',money(gross));set('pl-expenses',money(expenseTotal));set('pl-net',money(net));
             set('pl-line-revenue',money(revenue));set('pl-line-cogs',money(cogs));set('pl-line-gross',money(gross));set('pl-line-expenses',money(expenseTotal));set('pl-line-net',money(net));
             const netEl=document.getElementById('pl-net'),lineNet=document.getElementById('pl-line-net');
             [netEl,lineNet].forEach(el=>{if(el)el.className=el.id==='pl-net'?'text-2xl font-extrabold mt-2 '+(net<0?'text-rose-500':'text-emerald-400'):'font-extrabold '+(net<0?'text-rose-400':'text-emerald-400');});
             const categories=['Shipping','Transport','Others'];
-            const categoryTotals=categories.map(category=>({category,total:monthExpenses.filter(e=>String(e.category||'').toLowerCase()===category.toLowerCase()).reduce((sum,e)=>sum+Number(e.amount||0),0)}));
+            const categoryTotals=historical?[{category:'Shipping',total:Number(historical.shipping||0)},{category:'Transport',total:Number(historical.transport||0)},{category:'Others',total:Number(historical.others||0)}]:categories.map(category=>({category,total:monthExpenses.filter(e=>String(e.category||'').toLowerCase()===category.toLowerCase()).reduce((sum,e)=>sum+Number(e.amount||0),0)}));
             const knownTotal=categoryTotals.reduce((sum,item)=>sum+item.total,0);
             const otherTotal=monthExpenses.filter(e=>!categories.some(category=>String(e.category||'').toLowerCase()===category.toLowerCase())).reduce((sum,e)=>sum+Number(e.amount||0),0);
             if(otherTotal>0)categoryTotals.push({category:'Other / legacy categories',total:otherTotal});
             const categoryList=document.getElementById('pl-expense-categories');
-            if(categoryList)categoryList.innerHTML=monthExpenses.length?categoryTotals.filter(item=>item.total!==0).map(item=>'<div class="flex justify-between gap-3"><span class="text-slate-300">'+escapeBusinessText(item.category)+'</span><b class="text-amber-400">'+money(item.total)+'</b></div>').join(''):'<p class="text-xs text-slate-500">No expenses recorded for this month.</p>';
+            if(categoryList)categoryList.innerHTML=(historical?categoryTotals.some(item=>item.total!==0):monthExpenses.length)?categoryTotals.filter(item=>item.total!==0).map(item=>'<div class="flex justify-between gap-3"><span class="text-slate-300">'+escapeBusinessText(item.category)+'</span><b class="text-amber-400">'+money(item.total)+'</b></div>').join(''):'<p class="text-xs text-slate-500">No expenses recorded for this month.</p>';
         }
         function renderAnalytics() {
             if(!document.getElementById('business-month').value)document.getElementById('business-month').value=new Date().toISOString().slice(0,7);
