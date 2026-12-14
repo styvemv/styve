@@ -520,6 +520,15 @@
                         <p id="previous-year-profit-note" class="text-[10px] text-slate-500 mt-2">Manual historical figure · does not affect current records</p>
                     </div>
                 </div>
+                <section class="bg-slate-900 rounded-2xl p-5 border border-slate-800 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                        <div><h3 class="font-bold text-base text-white">Total Profit So Far</h3><p id="cumulative-profit-period" class="text-xs text-slate-500 mt-1">Previous year + current year monthly profit</p></div>
+                        <div class="sm:text-right"><p class="text-[10px] uppercase tracking-wide text-slate-500 font-semibold">Running total</p><p id="cumulative-profit-total" class="text-2xl font-extrabold text-emerald-400">MVR 0.00</p><p id="cumulative-profit-change" class="text-xs text-slate-500 mt-1">No monthly movement yet</p></div>
+                    </div>
+                    <div class="w-full overflow-hidden"><div id="cumulative-profit-chart" class="w-full"></div></div>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-slate-500"><span><i class="inline-block w-2 h-2 rounded-full bg-pink-500 mr-1"></i> Cumulative profit</span><span>Starts with previous year's saved profit</span></div>
+                    <p id="cumulative-profit-note" class="text-[10px] text-slate-500">January–October uses the historical sales minus expenses figures entered. Product costs were not recorded for those months, so that portion is provisional.</p>
+                </section>
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div class="lg:col-span-2 bg-slate-900 rounded-2xl p-5 border border-slate-800 flex flex-col shadow-sm">
                         <div class="flex items-center justify-between mb-4">
@@ -1636,7 +1645,7 @@
             const amount=Number(input?.value);
             if(!Number.isFinite(amount)||amount<0){toast('Enter a valid profit amount.');return;}
             previousYearProfit={year:new Date().getFullYear()-1,amount};
-            saveState();renderPreviousYearProfit();
+            saveState();renderPreviousYearProfit();renderCumulativeProfitTrend();
             toast('Previous year profit saved.');
         }
 
@@ -1660,6 +1669,7 @@
             document.getElementById('stat-low-stock-count').textContent = `${products.filter(p => p.stock <= 5).length} Items Low`;
             document.getElementById('stat-avg-margin').textContent = totalRev > 0 ? `${((totalProfit / totalRev) * 100).toFixed(1)}%` : '0%';
             renderPreviousYearProfit();
+            renderCumulativeProfitTrend();
 
             const tbody = document.getElementById('recent-orders-tbody');
             const recentOrders = [
@@ -2773,10 +2783,58 @@ if(format==='jpeg'){
             const record={month,sales:Math.max(0,Number(values.get('sales')||0)),shipping:Math.max(0,Number(values.get('shipping')||0)),transport:Math.max(0,Number(values.get('transport')||0)),others:Math.max(0,Number(values.get('others')||0))};
             const index=historicalMonthly.findIndex(item=>item.month===month);
             if(index>=0)historicalMonthly[index]=record;else historicalMonthly.push(record);
-            saveState();renderHistoricalRecords();renderProfitLoss();
+            saveState();renderHistoricalRecords();renderProfitLoss();renderCumulativeProfitTrend();
             if(document.getElementById('tab-analytics')&&!document.getElementById('tab-analytics').classList.contains('hidden'))renderAnalytics();
             toast('Historical figures saved for '+new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'}));
         }
+        function renderCumulativeProfitTrend() {
+            const chart=document.getElementById('cumulative-profit-chart');
+            if(!chart)return;
+            const now=new Date(),year=now.getFullYear(),lastMonth=now.getMonth();
+            const priorAmount=Number(previousYearProfit?.amount||0);
+            const priorYear=Number(previousYearProfit?.year||year-1);
+            const points=[{label:String(priorYear),short:'Opening',value:priorAmount,monthly:priorAmount}];
+            let running=priorAmount;
+            for(let monthIndex=0;monthIndex<=lastMonth;monthIndex++){
+                const month=String(year)+'-'+String(monthIndex+1).padStart(2,'0');
+                const historical=historicalMonth(month);
+                let monthlyProfit=0,kind='calculated';
+                if(historical){
+                    monthlyProfit=Number(historical.sales||0)-historicalExpenseTotal(historical);
+                    kind='provisional';
+                }else{
+                    const sold=orders.filter(order=>order.status==='Sold'&&String(order.date||'').slice(0,7)===month);
+                    const monthExpenses=expenses.filter(expense=>String(expense.date||'').slice(0,7)===month);
+                    monthlyProfit=sold.reduce((sum,order)=>sum+orderGrossProfit(order),0)-monthExpenses.reduce((sum,expense)=>sum+Number(expense.amount||0),0);
+                }
+                running+=monthlyProfit;
+                points.push({label:new Date(year,monthIndex,1).toLocaleDateString('en-US',{month:'short'}),short:new Date(year,monthIndex,1).toLocaleDateString('en-US',{month:'short'}),value:running,monthly:monthlyProfit,kind});
+            }
+            const totalEl=document.getElementById('cumulative-profit-total');
+            const changeEl=document.getElementById('cumulative-profit-change');
+            const periodEl=document.getElementById('cumulative-profit-period');
+            const noteEl=document.getElementById('cumulative-profit-note');
+            const money=value=>'MVR '+Number(value||0).toFixed(2);
+            if(totalEl){totalEl.textContent=money(running);totalEl.className='text-2xl font-extrabold '+(running<0?'text-rose-500':'text-emerald-500');}
+            const latest=points[points.length-1];
+            if(changeEl){const delta=latest.monthly;changeEl.textContent=(delta>=0?'▲ ':'▼ ')+money(Math.abs(delta))+' this month';changeEl.className='text-xs mt-1 '+(delta<0?'text-rose-500':'text-emerald-500');}
+            if(periodEl)periodEl.textContent=priorYear+' profit + '+year+' monthly results through '+new Date(year,lastMonth,1).toLocaleDateString('en-US',{month:'long'});
+            if(noteEl)noteEl.textContent='January–October 2026 uses the historical sales minus expenses figures entered. Product costs were not recorded for those months, so that portion is provisional. From November onward, monthly profit uses sold-order product profit minus recorded expenses.';
+            const width=800,height=230,pad={left:58,right:18,top:18,bottom:38};
+            const values=points.map(point=>point.value);
+            let min=Math.min(0,...values),max=Math.max(0,...values);
+            if(max===min){max+=1;min-=1;}
+            const span=max-min||1;
+            const x=index=>pad.left+(points.length===1?0:index*(width-pad.left-pad.right)/(points.length-1));
+            const y=value=>pad.top+(max-value)/span*(height-pad.top-pad.bottom);
+            const coords=points.map((point,index)=>x(index)+','+y(point.value)).join(' ');
+            const zeroY=y(0);
+            const circles=points.map((point,index)=>'<circle cx="'+x(index)+'" cy="'+y(point.value)+'" r="4" fill="#db2777"><title>'+point.label+': '+money(point.value)+'</title></circle>').join('');
+            const labels=points.map((point,index)=>'<text x="'+x(index)+'" y="'+(height-12)+'" text-anchor="middle" font-size="11" fill="#64748b">'+point.short+'</text>').join('');
+            const startLabel='<text x="'+x(0)+'" y="'+(height-12)+'" text-anchor="middle" font-size="10" fill="#64748b">2025</text>';
+            chart.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Cumulative profit trend from previous year through current month" style="display:block;width:100%;height:auto;overflow:visible"><line x1="'+pad.left+'" y1="'+zeroY+'" x2="'+(width-pad.right)+'" y2="'+zeroY+'" stroke="#cbd5e1" stroke-dasharray="4 4"/><polyline points="'+coords+'" fill="none" stroke="#db2777" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+circles+labels+'</svg>';
+        }
+
         function orderGrossProfit(order) {
             return (order.items||[]).reduce((sum,item)=>{const p=products.find(x=>x.id===item.productId);const cost=Number(item.cost??p?.cost??Number(item.price||0)*.5);return sum+(Number(item.price||0)-cost)*Number(item.qty||0);},0);
         }
@@ -2804,9 +2862,9 @@ if(format==='jpeg'){
         function saveExpense(e) {
             e.preventDefault();const amount=Number(document.getElementById('expense-amount').value);if(!Number.isFinite(amount)||amount<=0){toast('Enter a valid expense amount');return;}
             expenses.unshift({id:'EXP-'+Date.now(),description:document.getElementById('expense-description').value.trim(),category:document.getElementById('expense-category').value,amount,date:document.getElementById('expense-date').value});
-            saveState();document.getElementById('expense-form').reset();document.getElementById('expense-date').value=new Date().toISOString().slice(0,10);renderExpenses();renderBusinessInsights();toast('Expense saved');
+            saveState();document.getElementById('expense-form').reset();document.getElementById('expense-date').value=new Date().toISOString().slice(0,10);renderExpenses();renderBusinessInsights();renderCumulativeProfitTrend();toast('Expense saved');
         }
-        function deleteExpense(id) { confirmDialog('Delete this expense record?',()=>{expenses=expenses.filter(e=>e.id!==id);saveState();renderExpenses();renderBusinessInsights();toast('Expense deleted');}); }
+        function deleteExpense(id) { confirmDialog('Delete this expense record?',()=>{expenses=expenses.filter(e=>e.id!==id);saveState();renderExpenses();renderBusinessInsights();renderCumulativeProfitTrend();toast('Expense deleted');}); }
         function renderExpenses() {
             const formDate=document.getElementById('expense-date');
             if(formDate&&!formDate.value)formDate.value=new Date().toISOString().slice(0,10);
