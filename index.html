@@ -1285,6 +1285,7 @@
                 localStorage.setItem('ig_chats', JSON.stringify(chats));
                 localStorage.setItem('ig_expenses', JSON.stringify(expenses));
                 localStorage.setItem('ig_stock_purchases', JSON.stringify(stockPurchases));
+                localStorage.setItem('ig_usd_wallet_transactions', JSON.stringify(usdWalletTransactions));
                 localStorage.setItem('ig_historical_monthly', JSON.stringify(historicalMonthly));
                 localStorage.setItem('ig_previous_year_profit', JSON.stringify(previousYearProfit));
                 updateBadges();
@@ -1859,6 +1860,25 @@
         }
 
         function usdWalletBalance(){return usdWalletTransactions.reduce((v,t)=>v+(t.type==='buy'?1:-1)*Number(t.usd||0),0);}
+        function renderUsdWallet(){
+            const balance=document.getElementById('usd-wallet-balance');
+            const mvrTotal=document.getElementById('usd-wallet-mvr-total');
+            const history=document.getElementById('usd-wallet-history');
+            const bought=usdWalletTransactions.filter(t=>t.type==='buy');
+            const totalMvr=bought.reduce((sum,t)=>sum+Number(t.mvr||Number(t.usd||0)*Number(t.rate||0)),0);
+            if(balance)balance.textContent='USD '+usdWalletBalance().toFixed(2);
+            if(mvrTotal)mvrTotal.textContent='Total MVR exchanged: MVR '+totalMvr.toFixed(2);
+            if(history){
+                const rows=usdWalletTransactions.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+                history.innerHTML=rows.length?rows.map(t=>{
+                    const isBuy=t.type==='buy';
+                    const label=isBuy?'USD purchased':'Supplier payment';
+                    const amount=(isBuy?'+':'−')+'USD '+Number(t.usd||0).toFixed(2);
+                    const detail=isBuy?'Rate: MVR '+Number(t.rate||0).toFixed(2)+' · MVR '+Number(t.mvr||0).toFixed(2):'Rate: MVR '+Number(t.rate||0).toFixed(2)+' · MVR '+Number(t.mvr||0).toFixed(2);
+                    return '<div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2"><div class="min-w-0"><p class="text-xs font-bold text-slate-700">'+label+'</p><p class="text-[10px] text-slate-500">'+escapeBusinessText(t.date||'')+' · '+detail+'</p></div><b class="shrink-0 text-xs '+(isBuy?'text-emerald-700':'text-rose-600')+'">'+amount+'</b></div>';
+                }).join(''):'<p class="text-xs text-slate-500">No USD transactions yet.</p>';
+            }
+        }
         function saveUsdExchange(event){event.preventDefault();const usd=Number(document.getElementById('usd-exchange-amount').value),rate=Number(document.getElementById('usd-exchange-rate').value),date=document.getElementById('usd-exchange-date').value;if(!(usd>0&&rate>0&&date)){toast('Enter valid USD, exchange rate and date');return;}usdWalletTransactions.unshift({id:'FX-'+Date.now(),type:'buy',usd,rate,mvr:usd*rate,date});saveState();renderUsdWallet();renderCumulativeProfitTrend();renderMonthlySalesExpenses();document.getElementById('usd-exchange-amount').value='';document.getElementById('usd-exchange-rate').value='';toast('USD recorded in wallet, not as an expense.');}
         function updateStockPurchaseCurrencyFields(){const usd=document.getElementById('stock-purchase-currency')?.value==='USD';const shippingLabel=document.getElementById('stock-purchase-shipping-currency'),wrap=document.getElementById('stock-purchase-rate-wrap'),rate=document.getElementById('stock-purchase-rate');if(shippingLabel)shippingLabel.textContent=usd?'USD':'MVR';if(wrap)wrap.classList.toggle('hidden',!usd);if(rate)rate.required=usd;document.querySelectorAll('.stock-line-cost-currency').forEach(el=>el.textContent=usd?'USD':'MVR');}
         function stockPurchaseProductOptions(selected=''){return '<option value="">Select product</option>'+products.slice().sort((a,b)=>{const x=String(a.sku||'').trim(),y=String(b.sku||'').trim();if(!x&&y)return 1;if(x&&!y)return -1;return x.localeCompare(y,undefined,{numeric:true,sensitivity:'base'});}).map(p=>'<option value="'+String(p.id).replace(/"/g,'&quot;')+'" '+(String(p.id)===String(selected)?'selected':'')+'>'+escapeBusinessText(p.sku||'No SKU')+' · '+escapeBusinessText(p.name)+'</option>').join('');}
