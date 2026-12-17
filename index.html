@@ -962,7 +962,7 @@
 
                 <div class="grid grid-cols-2 gap-3">
                     <div><label class="block text-slate-400 mb-1 text-xs font-semibold">Status</label><select id="order-status" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none"><option>Pending</option><option>Paid</option><option>Packed</option><option>Shipped</option><option>Sold</option></select></div>
-                    <div><label class="block text-slate-400 mb-1 text-xs font-semibold">Payment</label><select id="order-payment" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none"><option>BML Transfer</option><option>MIB Transfer</option><option>Cash on Delivery</option></select><label class="block text-slate-400 mt-2 mb-1 text-xs font-semibold">Payment currency</label><select id="order-payment-currency" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none"><option value="MVR">MVR</option><option value="USD">USD</option></select></div>
+                    <div><label class="block text-slate-400 mb-1 text-xs font-semibold">Payment</label><select id="order-payment" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none"><option>BML Transfer</option><option>MIB Transfer</option><option>Cash on Delivery</option></select><label class="block text-slate-400 mt-2 mb-1 text-xs font-semibold">Payment currency</label><select id="order-payment-currency" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none" onchange="document.getElementById('order-payment-amount').placeholder=this.value==='USD'?'USD actually received':'Leave blank to use order total'"><option value="MVR">MVR</option><option value="USD">USD</option></select><label class="block text-slate-400 mt-2 mb-1 text-xs font-semibold">Amount received (optional for MVR)</label><input id="order-payment-amount" type="number" min="0.01" step="0.01" placeholder="Leave blank to use order total" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none"></div>
                 </div>
 
                 <div class="flex justify-end gap-2 pt-3 border-t border-slate-800"><button type="button" onclick="closeOrderModal()" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl font-semibold transition">Cancel</button><button type="submit" class="px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl font-bold transition shadow-md">Complete Order</button></div>
@@ -2234,7 +2234,7 @@ if(format==='jpeg'){
             return true;
         }
 
-        function recordSoldOrder(order,yes){const id='SALE-'+order.id;if(!yes){removeLedger(id);return;}addLedger({id,direction:'in',currency:order.paymentCurrency==='USD'?'USD':'MVR',amount:Number(order.total||0),date:order.date||new Date().toISOString().slice(0,10),description:'Sales receipt · '+getOrderNumber(order),reference:getOrderNumber(order)});}
+        function recordSoldOrder(order,yes){const id='SALE-'+order.id;if(!yes){removeLedger(id);return;}addLedger({id,direction:'in',currency:order.paymentCurrency==='USD'?'USD':'MVR',amount:Number(order.paymentAmount??order.total??0),date:order.date||new Date().toISOString().slice(0,10),description:'Sales receipt · '+getOrderNumber(order),reference:getOrderNumber(order)});}
         function updateOrderStatus(id, status) {
             const order = orders.find(o => String(o.id) === String(id));
             if (!order) return;
@@ -2409,6 +2409,7 @@ if(format==='jpeg'){
             document.getElementById('order-status').value = order.status || 'Pending';
             document.getElementById('order-payment').value = order.payment || 'BML Transfer';
             document.getElementById('order-payment-currency').value=order.paymentCurrency||'MVR';
+            document.getElementById('order-payment-amount').value=order.paymentAmount??'';
             toggleOrderDeliveryFields();
             renderOrderCart();
             const title = document.querySelector('#order-modal h3');
@@ -2421,6 +2422,7 @@ if(format==='jpeg'){
         function saveOrder(e) {
             e.preventDefault();
             if (!orderCart.length) { toast("Add at least one product to the order!"); return; }
+            if((document.getElementById('order-payment-currency')?.value||'MVR')==='USD'&&!(Number(document.getElementById('order-payment-amount')?.value)>0)){toast('Enter the USD amount actually received.');return;}
             const deliveryType = document.getElementById('order-delivery-type').value;
             const updatedFields = {
                 customerName: document.getElementById('order-customer-name').value.trim(),
@@ -2433,7 +2435,8 @@ if(format==='jpeg'){
                 total: orderCart.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.qty || 0), 0),
                 status: document.getElementById('order-status').value,
                 payment: document.getElementById('order-payment').value,
-                paymentCurrency: document.getElementById('order-payment-currency')?.value || 'MVR'
+                paymentCurrency: document.getElementById('order-payment-currency')?.value || 'MVR',
+                paymentAmount: (document.getElementById('order-payment-currency')?.value||'MVR')==='USD'?Number(document.getElementById('order-payment-amount')?.value||0):Number(document.getElementById('order-payment-amount')?.value||orderCart.reduce((sum,item)=>sum+Number(item.price||0)*Number(item.qty||0),0))
             };
             if (editingOrderId) {
                 const index = orders.findIndex(o => String(o.id) === String(editingOrderId));
