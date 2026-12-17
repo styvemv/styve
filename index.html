@@ -1941,7 +1941,7 @@
             const bought=usdWalletTransactions.filter(t=>t.type==='buy');
             const totalMvr=bought.reduce((sum,t)=>sum+Number(t.mvr||Number(t.usd||0)*Number(t.rate||0)),0);
             if(balance)balance.textContent='USD '+usdWalletBalance().toFixed(2);
-            if(mvrCash){const current=mvrCashBalance();mvrCash.textContent='MVR '+current.toFixed(2);mvrCash.className='text-2xl font-extrabold '+(current<0?'text-rose-700':'text-sky-800');}
+            if(mvrCash){const profitEl=document.getElementById('cumulative-profit-total'),profitText=profitEl?.textContent||'',current=Number(profitText.replace(/[^0-9.-]/g,''));const value=Number.isFinite(current)?current:mvrCashBalance();mvrCash.textContent='MVR '+value.toFixed(2);mvrCash.className='text-2xl font-extrabold '+(value<0?'text-rose-700':'text-sky-800');}
             if(openingInput && document.activeElement!==openingInput)openingInput.value=mvrCashOpeningBalance.toFixed(2);
             const ui=document.getElementById('usd-cash-opening-input');if(ui&&document.activeElement!==ui)ui.value=usdCashOpeningBalance.toFixed(2);
             const di=document.getElementById('cash-ledger-start-date');if(di&&document.activeElement!==di)di.value=cashLedgerStartDate;
@@ -2937,6 +2937,7 @@ if(format==='jpeg'){
             const noteEl=document.getElementById('cumulative-profit-note');
             const money=value=>'MVR '+Number(value||0).toFixed(2);
             if(totalEl){totalEl.textContent=money(running);totalEl.className='text-2xl font-extrabold '+(running<0?'text-rose-500':'text-emerald-500');}
+            const mvrCashEl=document.getElementById('mvr-cash-balance');if(mvrCashEl){mvrCashEl.textContent=money(running);mvrCashEl.className='text-2xl font-extrabold '+(running<0?'text-rose-700':'text-sky-800');}
             const latest=points[points.length-1];
             if(changeEl){const delta=latest.monthly;changeEl.textContent=(delta>=0?'▲ ':'▼ ')+money(Math.abs(delta))+' this month';changeEl.className='text-xs mt-1 '+(delta<0?'text-rose-500':'text-emerald-500');}
             if(periodEl)periodEl.textContent=priorYear+' profit + '+year+' monthly results through '+new Date(year,lastMonth,1).toLocaleDateString('en-US',{month:'long'});
