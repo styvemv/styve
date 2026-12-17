@@ -1279,32 +1279,1925 @@
         let activeChatId = chats[0]?.id || null;
         let orderCart = [];
 
-        // Short customer-facing order numbers; retain the internal ID for database operations.
+        // Customer-facing order numbers use ORD-26xxx for 2026, ORD-27xxx for 2027, etc.
+        // Internal IDs are never changed; only the display/reference number is migrated.
+        let orderNumbersNeedSync = false;
         function getOrderNumber(order) { return order?.orderNumber || order?.id || '—'; }
+        function getOrderYear(order) {
+            const match = String(order?.date || '').match(/^(\d{4})-/);
+            return match ? Number(match[1]) : new Date().getFullYear();
+        }
         function getNextOrderNumber() {
+            const year = new Date().getFullYear();
+            const prefix = String(year).slice(-2);
             const highest = orders.reduce((max, order) => {
-                const match = String(order.orderNumber || '').match(/^ORD-(\d{4})$/);
+                if (getOrderYear(order) !== year) return max;
+                const match = String(order.orderNumber || '').match(new RegExp('^ORD-' + prefix + '(\\d{3})
+
+        function saveState() {
+            try {
+                localStorage.setItem('ig_products', JSON.stringify(products));
+                localStorage.setItem('ig_orders', JSON.stringify(orders));
+                localStorage.setItem('ig_chats', JSON.stringify(chats));
+                localStorage.setItem('ig_expenses', JSON.stringify(expenses));
+                localStorage.setItem('ig_stock_purchases', JSON.stringify(stockPurchases));
+                localStorage.setItem('ig_usd_wallet_transactions', JSON.stringify(usdWalletTransactions));
+                localStorage.setItem('ig_historical_monthly', JSON.stringify(historicalMonthly));
+                localStorage.setItem('ig_previous_year_profit', JSON.stringify(previousYearProfit));
+                updateBadges();
+                if (cloudReady) scheduleCloudSave();
+                else setCloudSyncIndicator('local');
+            } catch (e) { console.error("Storage error", e); }
+        }
+
+        // Interactive Toast with Optional Undo Action
+        function toast(msg, undoCallback = null) {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = `toast pointer-events-auto bg-slate-800 border border-emerald-500/40 text-emerald-300 rounded-xl px-4 py-3 text-sm shadow-xl flex items-center gap-3`;
+            el.innerHTML = `<i class="fa-solid fa-circle-check"></i><span class="flex-1 text-slate-100">${msg}</span>`;
+            if (undoCallback) {
+                const undoBtn = document.createElement('button');
+                undoBtn.className = 'text-pink-400 hover:text-pink-300 font-bold text-xs uppercase underline';
+                undoBtn.textContent = 'Undo';
+                undoBtn.onclick = () => { undoCallback(); el.remove(); };
+                el.appendChild(undoBtn);
+            }
+            container.appendChild(el);
+            setTimeout(() => el.remove(), undoCallback ? 7000 : 3500);
+        }
+
+        // Custom Confirmation Dialog Modal
+        function confirmDialog(msg, onOk) {
+            const m = document.getElementById('confirm-modal');
+            document.getElementById('confirm-text').textContent = msg;
+            const okBtn = document.getElementById('confirm-ok');
+            const cancelBtn = document.getElementById('confirm-cancel');
+            const close = () => m.classList.add('hidden');
+            okBtn.onclick = () => { close(); onOk(); };
+            cancelBtn.onclick = close;
+            m.classList.remove('hidden');
+        }
+
+        function resetFullApp() {
+            confirmDialog("Reset all products, orders, and chats to default state?", () => {
+                ['ig_products', 'ig_orders', 'ig_chats', 'ig_expenses', 'ig_stock_purchases', 'ig_historical_monthly'].forEach(key => localStorage.removeItem(key));
+                products = [...initialProducts];
+                orders = [...initialOrders];
+                chats = [...initialChats];
+                expenses = [];
+                stockPurchases = [];
+                historicalMonthly = [];
+                saveState();
+                refreshAll();
+                toast("App reset to default state");
+            });
+        }
+
+        function refreshAll() {
+            saveState();
+            renderDashboard();
+            renderInventory();
+            renderStockPurchases();
+            renderUsdWallet();
+            renderCashLedgerReport();
+            renderOrders();
+        }
+
+        function switchTab(tabId) {
+            const allowedTabs = ['dashboard', 'inventory', 'stock-purchases', 'cash-ledger', 'orders', 'online-orders', 'expenses', 'historical-records', 'profit-loss', 'analytics'];
+            if (!allowedTabs.includes(tabId)) return;
+            document.querySelectorAll('.tab-content').forEach(el => {
+                el.classList.add('hidden');
+                el.style.display = 'none';
+            });
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('bg-slate-800', 'text-white', 'active');
+                el.setAttribute('aria-current', 'false');
+            });
+            const panel = document.getElementById('tab-' + tabId);
+            const nav = document.getElementById('nav-' + tabId);
+            if (!panel || !nav) return;
+            panel.classList.remove('hidden');
+            panel.style.display = 'block';
+            nav.classList.add('bg-slate-800', 'text-white', 'active');
+            nav.setAttribute('aria-current', 'page');
+            const title = document.getElementById('page-title');
+            if (title) title.textContent = ({dashboard:'Dashboard Overview',inventory:'Stock & Inventory','stock-purchases':'Stock Purchases','cash-ledger':'USD Wallet & Ledgers',orders:'Sales & Orders','online-orders':'Online Orders',expenses:'Expenses','historical-records':'Historical Records','profit-loss':'Profit & Loss',analytics:'Analytics & Profit'})[tabId];
+            if (tabId === 'dashboard') renderDashboard();
+            if (tabId === 'dashboard' && cloudToken) loadOnlineOrders();
+            if (tabId === 'inventory') renderInventory();
+            if (tabId === 'stock-purchases') { renderStockPurchases(); updateStockPurchaseCurrencyFields(); }
+            if (tabId === 'cash-ledger') { renderUsdWallet(); renderCashLedgerReport(); updateCashLedgerPeriodControl(); }
+            if (tabId === 'orders') renderOrders();
+            if (tabId === 'online-orders') loadOnlineOrders();
+            if (tabId === 'expenses') renderExpenses();
+            if (tabId === 'historical-records') renderHistoricalRecords();
+            if (tabId === 'profit-loss') renderProfitLoss();
+            if (tabId === 'analytics') renderAnalytics();
+            document.querySelector('main')?.scrollTo({top:0,behavior:'auto'});
+            document.getElementById('sidebar')?.classList.add('-translate-x-full');
+            document.getElementById('sidebar-backdrop')?.classList.add('hidden');
+        }
+        window.switchTab = switchTab;
+
+        let onlineOrders = [];
+        let onlineDeliverySentIds = JSON.parse(localStorage.getItem('styve-online-delivery-sent') || '[]');
+        let onlineCustomerSentIds = JSON.parse(localStorage.getItem('styve-online-customer-sent') || '[]');
+        let pendingOnlineDeliveryIds = JSON.parse(localStorage.getItem('styve-online-delivery-pending') || '[]');
+        const onlineOrderStatuses = ['Pending','Confirmed','Processing','Ready','Dispatched','Delivered','Cancelled'];
+        function onlineOrderEscape(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        }
+        function onlineOrderDate(value) {
+            const date = new Date(value);
+            return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+        }
+        async function loadOnlineOrders() {
+            const status = document.getElementById('online-orders-status');
+            const tbody = document.getElementById('online-orders-tbody');
+            if (!cloudToken) { status.textContent = 'Connect Styve with your shared access code to view online orders.'; return; }
+            status.textContent = 'Loading website orders…';
+            try {
+                const result = await styveCloudRequest('list_online_orders');
+                onlineOrders = Array.isArray(result.orders) ? result.orders : [];
+                renderOnlineOrders();
+                const pending = onlineOrders.filter(order => order.status === 'Pending').length;
+                const badge = document.getElementById('online-orders-badge');
+                badge.textContent = pending; badge.classList.toggle('hidden', pending === 0);
+                status.textContent = onlineOrders.length + ' website order(s) · ' + pending + ' pending';
+                if (!document.getElementById('tab-dashboard')?.classList.contains('hidden')) renderDashboard();
+            } catch (error) {
+                console.error('Online orders load failed:', error);
+                status.textContent = error.message || 'Could not load website orders.';
+                tbody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-rose-500">Unable to load online orders. Please refresh.</td></tr>';
+            }
+        }
+        function getOnlineOrdersView() {
+            try { return localStorage.getItem('styve-online-orders-view') === 'list' ? 'list' : 'grid'; }
+            catch (error) { return 'grid'; }
+        }
+        function setOnlineOrdersView(view) {
+            const selected = view === 'list' ? 'list' : 'grid';
+            try { localStorage.setItem('styve-online-orders-view', selected); } catch (error) {}
+            renderOnlineOrders();
+        }
+        function renderOnlineOrders() {
+            const tbody = document.getElementById('online-orders-tbody');
+            const cards = document.getElementById('online-orders-mobile-cards');
+            if (!tbody || !cards) return;
+            const search = (document.getElementById('online-order-search')?.value || '').trim().toLowerCase();
+            const filtered = onlineOrders.filter(order => [order.order_number,order.customer_name,order.phone,order.address].some(value => String(value || '').toLowerCase().includes(search)));
+            if (!filtered.length) {
+                const empty = onlineOrders.length ? 'No matching website orders.' : 'No website orders yet.';
+                tbody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-500">' + empty + '</td></tr>';
+                cards.innerHTML = '<div class="p-6 text-center text-slate-500 text-sm">' + empty + '</div>';
+                applyOnlineOrdersView();
+                return;
+            }
+            tbody.innerHTML = filtered.map(order => {
+                const items = Array.isArray(order.items) ? order.items.map(item => '<div class="mb-1">' + onlineOrderEscape(item.name || 'Product') + ' <strong class="text-emerald-600">×' + Number(item.qty || 0) + '</strong><div class="text-[11px] text-slate-500">MVR ' + Number(item.price || 0).toFixed(2) + ' each</div></div>').join('') : '—';
+                const options = onlineOrderStatuses.map(value => '<option value="' + value + '"' + (order.status === value ? ' selected' : '') + '>' + value + '</option>').join('');
+                const deliverySent = onlineDeliverySentIds.includes(String(order.id));
+                const customerSent = onlineCustomerSentIds.includes(String(order.id));
+                const customerButtonLabel = customerSent ? 'Resend to Customer' : 'Send to Customer';
+                const deliveryButtonLabel = deliverySent ? 'Resend' : 'Send to Delivery';
+                const deliveryButtonClass = 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600';
+                return '<tr class="align-top hover:bg-slate-800/30 ' + (order.status === 'Delivered' ? 'online-order-delivered' : '') + '"><td class="p-4"><div class="font-mono font-bold text-emerald-600">' + onlineOrderEscape(order.order_number) + '</div><div class="text-[11px] text-slate-500 mt-1">' + onlineOrderEscape(onlineOrderDate(order.created_at)) + '</div></td><td class="p-4"><div class="font-semibold text-white">' + onlineOrderEscape(order.customer_name) + '</div><a class="text-xs text-emerald-600" href="tel:' + onlineOrderEscape(order.phone) + '">' + onlineOrderEscape(order.phone) + '</a><div class="text-xs text-slate-500 mt-1 whitespace-normal max-w-[220px]">' + onlineOrderEscape(order.address) + '</div></td><td class="p-4 text-xs text-slate-300 whitespace-normal min-w-[190px]">' + items + '</td><td class="p-4 text-xs text-slate-400">' + (order.payment_method === 'bank_transfer' ? 'Bank transfer' : 'Cash on delivery') + '</td><td class="p-4 font-bold text-white whitespace-nowrap">MVR ' + Number(order.total || 0).toFixed(2) + '</td><td class="p-4"><div class="flex flex-col items-start"><select aria-label="Website order status" onchange=\"updateOnlineOrderStatus(&#39;' + onlineOrderEscape(order.id) + '&#39;,this.value)\" class="rounded-lg border border-slate-700 bg-slate-950 text-slate-100 px-2 py-2 text-xs font-semibold">' + options + '</select><button onclick=\"sendOnlineOrderToDeliveryWhatsApp(' + String.fromCharCode(39) + onlineOrderEscape(order.id) + String.fromCharCode(39) + ')\" class=\"mt-2 px-2.5 py-1.5 ' + deliveryButtonClass + ' rounded-lg text-xs font-semibold whitespace-nowrap\"><i class=\"' + (deliverySent ? 'fa-solid fa-check' : 'fa-brands fa-whatsapp') + ' mr-1\"></i>' + deliveryButtonLabel + '</button>' + (customerSent ? '<span class="mt-2 text-[10px] text-sky-600 font-semibold whitespace-nowrap"><i class="fa-solid fa-check mr-1"></i>Sent to customer</span>' : '<button onclick="markOnlineOrderCustomerSent(&#39;' + onlineOrderEscape(order.id) + '&#39;)" class="mt-2 px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[10px] font-semibold whitespace-nowrap">Mark customer sent</button>') + '<button onclick="sendOnlineOrderToCustomerWhatsApp(&#39;' + onlineOrderEscape(order.id) + '&#39;)" class="mt-2 px-2.5 py-1.5 bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 rounded-lg text-xs font-semibold whitespace-nowrap"><i class="fa-brands fa-whatsapp mr-1"></i>' + customerButtonLabel + '</button>' + (deliverySent ? '<span class="mt-2 text-[10px] text-emerald-600 font-semibold whitespace-nowrap"><i class="fa-solid fa-check mr-1"></i>Sent</span>' : '<button onclick="markOnlineOrderDeliverySent(&#39;' + onlineOrderEscape(order.id) + '&#39;)" class="mt-2 px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[10px] font-semibold whitespace-nowrap">Mark sent</button>') + '</div></td></tr>';
+            }).join('');
+            cards.innerHTML = filtered.map(order => {
+                const items = Array.isArray(order.items) ? order.items.map(item => '<div class="flex justify-between gap-3 py-1.5 text-xs"><span class="min-w-0 break-words text-slate-300">' + onlineOrderEscape(item.name || 'Product') + ' <strong class="text-emerald-500">×' + Number(item.qty || 0) + '</strong></span><span class="shrink-0 text-slate-400">MVR ' + Number(item.price || 0).toFixed(2) + '</span></div>').join('') : '<span class="text-xs text-slate-500">—</span>';
+                const options = onlineOrderStatuses.map(value => '<option value="' + value + '"' + (order.status === value ? ' selected' : '') + '>' + value + '</option>').join('');
+                const deliverySent = onlineDeliverySentIds.includes(String(order.id));
+                const customerSent = onlineCustomerSentIds.includes(String(order.id));
+                const customerButtonLabel = customerSent ? 'Resend to Customer' : 'Send to Customer';
+                const deliveryButtonLabel = deliverySent ? 'Resend' : 'Send to Delivery';
+                const deliveryButtonClass = 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600';
+                return '<article class="min-w-0 w-full h-full flex flex-col rounded-xl border border-slate-700 bg-slate-950 p-3.5 ' + (order.status === 'Delivered' ? 'online-order-delivered' : '') + '">' +
+                  '<div class="flex items-start justify-between gap-2 border-b border-slate-800 pb-3"><div class="min-w-0"><div class="font-mono font-bold text-emerald-500 break-all">' + onlineOrderEscape(order.order_number) + '</div><div class="text-[11px] text-slate-500 mt-1">' + onlineOrderEscape(onlineOrderDate(order.created_at)) + '</div></div><select aria-label="Website order status" onchange=\"updateOnlineOrderStatus(&#39;' + onlineOrderEscape(order.id) + '&#39;,this.value)\" class="max-w-[46%] min-w-0 rounded-lg border border-slate-700 bg-slate-900 text-slate-100 px-2 py-2 text-xs font-semibold">' + options + '</select></div>' +
+                  '<div class="py-3 border-b border-slate-800"><div class="font-semibold text-white break-words">' + onlineOrderEscape(order.customer_name) + '</div><a class="text-xs text-emerald-500 break-all" href="tel:' + onlineOrderEscape(order.phone) + '">' + onlineOrderEscape(order.phone) + '</a><div class="text-xs text-slate-400 mt-1 break-words">' + onlineOrderEscape(order.address) + '</div></div>' +
+                  '<div class="py-3 border-b border-slate-800 flex-1"><div class="text-[10px] uppercase tracking-wide font-semibold text-slate-500 mb-1">Items</div>' + items + '</div>' +
+                  '<div class="flex justify-between items-center gap-2 pt-3"><div class="min-w-0"><div class="text-[10px] uppercase tracking-wide text-slate-500">Payment</div><div class="text-xs text-slate-300">' + (order.payment_method === 'bank_transfer' ? 'Bank transfer' : 'Cash on delivery') + '</div></div><div class="text-right"><div class="text-[10px] uppercase tracking-wide text-slate-500">Order total</div><div class="font-bold text-white">MVR ' + Number(order.total || 0).toFixed(2) + '</div></div></div><button onclick=\"sendOnlineOrderToDeliveryWhatsApp(' + String.fromCharCode(39) + onlineOrderEscape(order.id) + String.fromCharCode(39) + ')\" class=\"mt-3 w-full px-3 py-2 ' + deliveryButtonClass + ' rounded-lg text-xs font-semibold\"><i class=\"' + (deliverySent ? 'fa-solid fa-check' : 'fa-brands fa-whatsapp') + ' mr-1\"></i>' + deliveryButtonLabel + '</button>' + (customerSent ? '<div class="mt-2 text-center text-[10px] text-sky-600 font-semibold"><i class="fa-solid fa-check mr-1"></i>Sent to customer</div>' : '<button onclick="markOnlineOrderCustomerSent(&#39;' + onlineOrderEscape(order.id) + '&#39;)" class="mt-2 w-full px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[10px] font-semibold">Mark customer sent</button>') + '<button onclick="sendOnlineOrderToCustomerWhatsApp(&#39;' + onlineOrderEscape(order.id) + '&#39;)" class="mt-2 w-full px-3 py-2 bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 rounded-lg text-xs font-semibold"><i class="fa-brands fa-whatsapp mr-1"></i>' + customerButtonLabel + '</button>' + (deliverySent ? '<div class="mt-2 text-center text-[10px] text-emerald-600 font-semibold"><i class="fa-solid fa-check mr-1"></i>Sent</div>' : '<button onclick="markOnlineOrderDeliverySent(&#39;' + onlineOrderEscape(order.id) + '&#39;)" class="mt-2 w-full px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[10px] font-semibold">Mark sent</button>') + '</article>';
+            }).join('');
+            applyOnlineOrdersView();
+        }
+        function applyOnlineOrdersView() {
+            const view = getOnlineOrdersView();
+            const table = document.getElementById('online-orders-table-wrap');
+            const cards = document.getElementById('online-orders-mobile-cards');
+            const mobile = window.matchMedia('(max-width: 640px)').matches;
+            if (table) table.style.display = view === 'list' && !mobile ? 'block' : 'none';
+            if (cards) {
+                cards.classList.toggle('online-orders-list-mode', view === 'list');
+                cards.style.display = view === 'grid' || mobile ? 'grid' : 'none';
+                cards.style.gridTemplateColumns = view === 'grid' ? 'repeat(auto-fit,minmax(min(100%,320px),1fr))' : 'minmax(0,1fr)';
+            }
+            const gridButton = document.getElementById('online-orders-grid-toggle');
+            const listButton = document.getElementById('online-orders-list-toggle');
+            [gridButton,listButton].forEach(button => {
+                if (!button) return;
+                button.classList.remove('bg-emerald-600','text-white','shadow-sm','text-slate-300');
+                button.classList.add('text-slate-300');
+            });
+            const active = view === 'list' ? listButton : gridButton;
+            if (active) {
+                active.classList.remove('text-slate-300');
+                active.classList.add('bg-emerald-600','text-white','shadow-sm');
+            }
+        }
+        function sendOnlineOrderToDeliveryWhatsApp(id) {
+            const order = onlineOrders.find(item => String(item.id) === String(id));
+            if (!order) { toast('Online order not found'); return; }
+            const key = String(order.id);
+            const created = order.created_at ? new Date(order.created_at) : null;
+            const orderDate = created && !Number.isNaN(created.getTime()) ? created.toLocaleDateString() : '—';
+            const payment = order.payment_method === 'bank_transfer' ? 'Bank transfer' : (order.payment_method || '—');
+            // Reuse the exact message template used by Sales & Orders, mapping storefront fields.
+            const message = buildDeliveryWhatsAppMessage({
+                id: order.id,
+                orderNumber: order.order_number || order.id,
+                date: orderDate,
+                igHandle: order.customer_name || '—',
+                phone: order.phone || '—',
+                address: order.address || '—',
+                items: order.items || [],
+                total: order.total,
+                payment
+            });
+            const url = 'https://wa.me/?text=' + encodeURIComponent(message);
+            const popup = window.open(url, '_blank', 'noopener,noreferrer');
+            if (!popup) { toast('WhatsApp could not be opened. Allow pop-ups and try again.'); return; }
+            toast('Order message opened in WhatsApp. Send it to your delivery group, then tap Mark sent here.');
+        }
+
+        function buildOnlineCustomerWhatsAppMessage(order) {
+            const itemLines = (order.items || []).map(item =>
+                '• ' + (item.name || 'Product') + ' × ' + Number(item.qty || 0) + ' — MVR ' +
+                (Number(item.price || 0) * Number(item.qty || 0)).toFixed(2)
+            );
+            const created = order.created_at ? new Date(order.created_at) : null;
+            const date = created && !Number.isNaN(created.getTime()) ? created.toLocaleDateString() : '—';
+            const payment = order.payment_method === 'bank_transfer' ? 'Bank transfer' : (order.payment_method || '—');
+            return [
+                '🛍️ *STYVE — ORDER CONFIRMATION*',
+                '',
+                'Hi ' + (order.customer_name || 'there') + '!',
+                'Thank you for shopping with Styve. We have received your order.',
+                '',
+                '*Order details*',
+                'Order: ' + (order.order_number || '—'),
+                'Date: ' + date,
+                '',
+                '*Items:*',
+                ...(itemLines.length ? itemLines : ['• Items not available']),
+                '',
+                '*Total: MVR ' + Number(order.total || 0).toFixed(2) + '*',
+                'Payment: ' + payment,
+                'Delivery address: ' + (order.address || '—'),
+                '',
+                'Track your order status on our website. Thank you! 💚',
+                '*STYVE*'
+            ].join('\n');
+        }
+        function sendOnlineOrderToCustomerWhatsApp(id) {
+            const order = onlineOrders.find(item => String(item.id) === String(id));
+            if (!order) { toast('Online order not found'); return; }
+            let phone = String(order.phone || '').replace(/\D/g, '');
+            if (phone.length === 7 && /^[79]/.test(phone)) phone = '960' + phone;
+            if (!phone) { toast('This order has no customer phone number.'); return; }
+            const url = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(buildOnlineCustomerWhatsAppMessage(order));
+            const popup = window.open(url, '_blank', 'noopener,noreferrer');
+            if (!popup) { toast('WhatsApp could not be opened. Allow pop-ups and try again.'); return; }
+            toast('Customer order details opened in WhatsApp. Send the message, then tap Mark customer sent.');
+        }
+        function markOnlineOrderCustomerSent(id) {
+            const order = onlineOrders.find(item => String(item.id) === String(id));
+            if (!order) { toast('Online order not found'); return; }
+            const key = String(order.id);
+            if (onlineCustomerSentIds.includes(key)) return;
+            confirmDialog('Have you sent the order details for ' + (order.order_number || 'this order') + ' to the customer on WhatsApp?', () => {
+                onlineCustomerSentIds = [...new Set([...onlineCustomerSentIds, key])];
+                localStorage.setItem('styve-online-customer-sent', JSON.stringify(onlineCustomerSentIds));
+                renderOnlineOrders();
+                if (cloudReady) scheduleCloudSave();
+                toast('Order marked as sent to customer');
+            });
+        }
+
+        function markOnlineOrderDeliverySent(id) {
+            const order = onlineOrders.find(item => String(item.id) === String(id));
+            if (!order) { toast('Online order not found'); return; }
+            const key = String(order.id);
+            if (onlineDeliverySentIds.includes(key)) return;
+            confirmDialog('Have you sent ' + (order.order_number || 'this order') + ' to the delivery team on WhatsApp?', () => {
+                onlineDeliverySentIds = [...new Set([...onlineDeliverySentIds, key])];
+                pendingOnlineDeliveryIds = pendingOnlineDeliveryIds.filter(value => String(value) !== key);
+                localStorage.setItem('styve-online-delivery-sent', JSON.stringify(onlineDeliverySentIds));
+                localStorage.setItem('styve-online-delivery-pending', JSON.stringify(pendingOnlineDeliveryIds));
+                renderOnlineOrders();
+                if (cloudReady) scheduleCloudSave();
+                toast('Order marked as sent to delivery');
+            });
+        }
+
+        async function updateOnlineOrderStatus(orderId, status) {
+            if (!onlineOrderStatuses.includes(status)) return;
+            try {
+                await styveCloudRequest('update_online_order_status', { orderId, status });
+                const order = onlineOrders.find(item => item.id === orderId);
+                if (order) order.status = status;
+                renderOnlineOrders();
+                const pending = onlineOrders.filter(item => item.status === 'Pending').length;
+                const badge = document.getElementById('online-orders-badge');
+                badge.textContent = pending; badge.classList.toggle('hidden', pending === 0);
+                document.getElementById('online-orders-status').textContent = 'Order status saved successfully.';
+                toast('Website order ' + (order?.order_number || '') + ' updated to ' + status + '.');
+            } catch (error) { toast(error.message || 'Could not update website order.'); loadOnlineOrders(); }
+        }
+        window.loadOnlineOrders = loadOnlineOrders;
+        window.renderOnlineOrders = renderOnlineOrders;
+        window.setOnlineOrdersView = setOnlineOrdersView;
+        window.updateOnlineOrderStatus = updateOnlineOrderStatus;
+
+        function updateBadges() {
+            const lowStockCount = products.filter(p => p.stock <= 5).length;
+            const lowBadge = document.getElementById('low-stock-badge');
+            if (lowStockCount > 0) { lowBadge.textContent = lowStockCount; lowBadge.classList.remove('hidden'); } else { lowBadge.classList.add('hidden'); }
+            document.getElementById('pending-orders-badge').textContent = orders.filter(o => o.status === 'Pending' || o.status === 'Paid').length;
+        }
+
+        function viewOrderDetails(id) {
+            const order = orders.find(o => String(o.id) === String(id));
+            if (!order) { toast('Order not found'); return; }
+            const content = document.getElementById('dashboard-order-details-content');
+            const rows = (order.items || []).map(item => `
+                <div class="flex justify-between gap-3 py-2 border-b border-slate-800 text-sm">
+                    <div class="min-w-0"><p class="text-white font-semibold">${item.name || 'Product'}</p><p class="text-xs text-slate-400">Qty: ${Number(item.qty || 0)} × MVR ${Number(item.price || 0).toFixed(2)}</p></div>
+                    <p class="text-white font-bold whitespace-nowrap">MVR ${(Number(item.qty || 0) * Number(item.price || 0)).toFixed(2)}</p>
+                </div>`).join('') || '<p class="text-slate-400 text-sm">No items recorded.</p>';
+            content.innerHTML = `
+                <div class="grid grid-cols-2 gap-3 text-sm">
+                    <div class="bg-slate-950 rounded-xl p-3"><p class="text-xs text-slate-400">Order ID</p><p class="text-white font-semibold break-all">${getOrderNumber(order)}</p></div>
+                    <div class="bg-slate-950 rounded-xl p-3"><p class="text-xs text-slate-400">Date</p><p class="text-white font-semibold">${order.date || '—'}</p></div>
+                    <div class="bg-slate-950 rounded-xl p-3"><p class="text-xs text-slate-400">Customer</p><p class="text-pink-400 font-semibold">${order.igHandle || '—'}</p></div>
+                    <div class="bg-slate-950 rounded-xl p-3"><p class="text-xs text-slate-400">Phone</p><p class="text-white font-semibold">${order.phone || '—'}</p></div>
+                    <div class="bg-slate-950 rounded-xl p-3 col-span-2"><p class="text-xs text-slate-400">Delivery to · ${order.deliveryType || 'Address'}</p><p class="text-white font-semibold whitespace-pre-wrap">${order.deliveryType === 'Boat/Ferry' ? (order.boatFerryDetails || '—') : (order.address || '—')}</p></div>
+                </div>
+                <div><div class="flex justify-between items-center mb-2"><h4 class="text-white font-bold text-sm">Items</h4><span class="text-xs text-slate-400">${(order.items || []).length} item(s)</span></div>${rows}</div>
+                <div class="flex justify-between items-center"><span class="text-slate-400 text-sm">Order total</span><span class="text-white font-bold text-lg">MVR ${Number(order.total || 0).toFixed(2)}</span></div>
+                <div class="grid grid-cols-2 gap-3 text-sm">
+                    <div class="bg-slate-950 rounded-xl p-3"><p class="text-xs text-slate-400">Status</p><p class="text-indigo-400 font-bold">${order.status || '—'}</p></div>
+                    <div class="bg-slate-950 rounded-xl p-3"><p class="text-xs text-slate-400">Payment</p><p class="text-white font-semibold">${order.payment || '—'}</p></div>
+                </div>`;
+            document.getElementById('dashboard-order-details-modal').classList.remove('hidden');
+        }
+
+        function closeDashboardOrderDetails() {
+            document.getElementById('dashboard-order-details-modal').classList.add('hidden');
+        }
+
+        function renderPreviousYearProfit() {
+            const label=document.getElementById('previous-year-profit-label');
+            const value=document.getElementById('previous-year-profit-value');
+            const input=document.getElementById('previous-year-profit-input');
+            const year=previousYearProfit?.year||new Date().getFullYear()-1;
+            if(label)label.textContent=year+' Net Profit';
+            if(value)value.textContent='MVR '+Number(previousYearProfit?.amount||0).toFixed(2);
+            if(input&&document.activeElement!==input)input.value=previousYearProfit?.amount??'';
+        }
+        function renderDashboard() {
+            const totalRev = orders.reduce((s, o) => o.status !== 'Cancelled' ? s + o.total : s, 0);
+            let totalProfit = 0;
+            orders.forEach(ord => {
+                if(ord.status !== 'Cancelled') {
+                    ord.items.forEach(item => {
+                        const prod = products.find(p => p.id === item.productId);
+                        const cost = prod ? prod.cost : (item.price * 0.5);
+                        totalProfit += (item.price - cost) * item.qty;
+                    });
+                }
+            });
+
+            document.getElementById('stat-revenue').textContent = `MVR ${totalRev.toFixed(2)}`;
+            document.getElementById('stat-orders').textContent = `${orders.filter(o => o.status !== 'Cancelled').length} Orders`;
+            document.getElementById('stat-profit-gross').textContent = `Net Profit: MVR ${totalProfit.toFixed(2)}`;
+            document.getElementById('stat-pending-orders').textContent = `${orders.filter(o => o.status === 'Pending' || o.status === 'Paid').length} Pending`;
+            document.getElementById('stat-low-stock-count').textContent = `${products.filter(p => p.stock <= 5).length} Items Low`;
+            document.getElementById('stat-avg-margin').textContent = totalRev > 0 ? `${((totalProfit / totalRev) * 100).toFixed(1)}%` : '0%';
+            renderPreviousYearProfit();
+            renderCumulativeProfitTrend();
+            renderUsdWallet();
+            renderMonthlySalesExpenses();
+
+            const tbody = document.getElementById('recent-orders-tbody');
+            const recentOrders = [
+                ...orders.map(order => ({
+                    source: 'Instagram',
+                    customer: order.igHandle || order.customerName || order.customer || '—',
+                    date: order.date || '—',
+                    timestamp: new Date(order.date || 0).getTime() || 0,
+                    itemCount: Array.isArray(order.items) ? order.items.length : 0,
+                    total: Number(order.total || 0),
+                    status: order.status || 'Pending',
+                    id: order.id
+                })),
+                ...onlineOrders.map(order => ({
+                    source: 'Online',
+                    customer: order.customer_name || '—',
+                    date: onlineOrderDate(order.created_at),
+                    timestamp: new Date(order.created_at || 0).getTime() || 0,
+                    itemCount: Array.isArray(order.items) ? order.items.length : 0,
+                    total: Number(order.total || 0),
+                    status: order.status || 'Pending',
+                    id: order.id
+                }))
+            ].sort((a, b) => b.timestamp - a.timestamp).slice(0, 5);
+
+            tbody.innerHTML = recentOrders.map(order => {
+                const isOnline = order.source === 'Online';
+                const sourceBadge = isOnline
+                    ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400">Online</span>'
+                    : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-400">Instagram</span>';
+                const action = isOnline
+                    ? '<button onclick="switchTab(\'online-orders\')" class="text-pink-400 hover:underline">View</button>'
+                    : '<button onclick="viewOrderDetails(\'' + onlineOrderEscape(order.id) + '\')" class="text-pink-400 hover:underline">View</button>';
+                return '<tr class="hover:bg-slate-800/40 transition">' +
+                    '<td class="px-3 py-3 font-semibold text-white">' + onlineOrderEscape(order.customer) + '<div class="text-[10px] text-slate-400 font-normal">' + onlineOrderEscape(order.date) + '</div></td>' +
+                    '<td class="px-3 py-3">' + sourceBadge + '</td>' +
+                    '<td class="px-3 py-3 text-slate-300">' + order.itemCount + ' item(s)</td>' +
+                    '<td class="px-3 py-3 font-bold text-white">MVR ' + order.total.toFixed(2) + '</td>' +
+                    '<td class="px-3 py-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-400">' + onlineOrderEscape(order.status) + '</span></td>' +
+                    '<td class="px-3 py-3">' + action + '</td>' +
+                    '</tr>';
+            }).join('') || '<tr><td colspan="6" class="p-4 text-center text-slate-500">No orders yet</td></tr>';
+
+            const lowStockItems = products.filter(p => p.stock <= 5);
+            const alertBox = document.getElementById('dashboard-stock-alerts');
+            alertBox.innerHTML = lowStockItems.length ? lowStockItems.map(item => `
+                <div class="p-3 bg-slate-950 rounded-xl border border-amber-500/30 flex justify-between items-center text-xs">
+                    <div><h4 class="font-bold text-white">${item.name}</h4><span class="text-[10px] text-slate-400">Stock: ${item.stock} left</span></div>
+                </div>
+            `).join('') : `<div class="text-xs text-slate-500 text-center py-6">All stock levels are healthy!</div>`;
+
+            const statusCounts = ['Pending','Paid','Packed','Shipped','Cancelled'].map(status => ({status, count: orders.filter(o => o.status === status).length}));
+            document.getElementById('dashboard-order-status').innerHTML = statusCounts.map(x => `
+                <div class="flex items-center justify-between py-2 border-b border-slate-100 last:border-0">
+                    <span class="text-xs text-slate-600">${x.status}</span><strong class="text-sm text-slate-800">${x.count}</strong>
+                </div>`).join('');
+
+            const soldByProduct = {};
+            orders.filter(o => o.status !== 'Cancelled').forEach(o => (o.items || []).forEach(item => {
+                const key = item.productId || item.name;
+                if (!soldByProduct[key]) soldByProduct[key] = {name: item.name, qty: 0, revenue: 0};
+                soldByProduct[key].qty += Number(item.qty || 0);
+                soldByProduct[key].revenue += Number(item.price || 0) * Number(item.qty || 0);
+            }));
+            const bestSellers = Object.values(soldByProduct).sort((a,b) => b.qty-a.qty).slice(0,4);
+            document.getElementById('dashboard-best-sellers').innerHTML = bestSellers.length ? bestSellers.map(p => `
+                <div class="flex items-center justify-between gap-3 py-2 border-b border-slate-100 last:border-0">
+                    <span class="text-xs text-slate-700 truncate">${p.name}</span><span class="text-xs font-bold text-slate-800 whitespace-nowrap">${p.qty} sold</span>
+                </div>`).join('') : '<p class="text-xs text-slate-500 py-3">Sales will appear here when orders are recorded.</p>';
+
+            const activity = orders.slice().sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0,4);
+            document.getElementById('dashboard-activity').innerHTML = activity.length ? activity.map(o => `
+                <div class="flex items-start gap-3 py-2 border-b border-slate-100 last:border-0">
+                    <span class="mt-1 h-2 w-2 rounded-full bg-pink-500 shrink-0"></span>
+                    <div class="min-w-0 flex-1"><p class="text-xs font-semibold text-slate-800 truncate">${getOrderNumber(o)} · ${o.igHandle}</p><p class="text-[10px] text-slate-500">${o.date} · ${o.status} · MVR ${Number(o.total || 0).toFixed(2)}</p></div>
+                </div>`).join('') : '<p class="text-xs text-slate-500 py-3">No recent activity yet.</p>';
+
+            renderLiveCharts('dashboard-sales-chart', 'dashboard-products-chart', 'dashboard');
+        }
+
+
+
+        function getInventoryView() {
+            try { return localStorage.getItem('styve-inventory-view') === 'list' ? 'list' : 'grid'; }
+            catch (error) { return 'grid'; }
+        }
+
+        function setInventoryView(view) {
+            const selected = view === 'list' ? 'list' : 'grid';
+            try { localStorage.setItem('styve-inventory-view', selected); } catch (error) {}
+            renderInventory();
+        }
+
+        function renderInventory() {
+            const search = (document.getElementById('inventory-search')?.value || '').trim().toLowerCase();
+            const tbody = document.getElementById('inventory-table-body');
+            const grid = document.getElementById('inventory-grid-body');
+            const view = getInventoryView();
+            const filtered = products.filter(p =>
+                String(p.name || '').toLowerCase().includes(search) ||
+                String(p.sku || '').toLowerCase().includes(search)
+            ).sort((a, b) => {
+                const skuA = String(a.sku || '').trim();
+                const skuB = String(b.sku || '').trim();
+                if (!skuA && skuB) return 1;
+                if (skuA && !skuB) return -1;
+                return skuA.localeCompare(skuB, undefined, { numeric: true, sensitivity: 'base' });
+            });
+            const esc = value => escapeBusinessText(value);
+            const imageMarkup = (p, sizeClass) => p.image
+                ? `<img src="${esc(p.image)}" alt="${esc(p.name || 'Product')}" class="${sizeClass} object-contain rounded-xl bg-white p-2" onerror="this.style.display='none'">`
+                : `<div class="${sizeClass} rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center"><i class="fa-solid fa-image text-2xl"></i></div>`;
+            const stockMarkup = p => {
+                const stock = Number(p.stock || 0);
+                const stockClass = stock <= 0
+                    ? 'bg-red-100 text-red-700 border border-red-200'
+                    : stock <= 5
+                        ? 'bg-amber-100 text-amber-700'
+                        : 'bg-emerald-100 text-emerald-700';
+                return `<span class="inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${stockClass}">${stock <= 0 ? 'Out of stock' : `${stock} units`}</span>`;
+            };
+            const actionsMarkup = p => `<div class="flex items-center gap-2 flex-wrap">
+                <button onclick="adjustStock(${Number(p.id)}, -1)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold" title="Remove one unit">−</button>
+                <button onclick="adjustStock(${Number(p.id)}, 1)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold" title="Add one unit">+</button>
+                <button onclick="editProduct(${Number(p.id)})" class="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-semibold"><i class="fa-solid fa-pen-to-square mr-1"></i>Edit</button>
+                <button onclick="deleteProduct(${Number(p.id)})" class="px-2 py-1.5 text-rose-500 hover:text-rose-700 text-xs" title="Delete product"><i class="fa-solid fa-trash"></i></button>
+            </div>`;
+
+            tbody.innerHTML = filtered.map(p => {
+                const outOfStock = Number(p.stock || 0) <= 0;
+                return `
+                <tr class="${outOfStock ? 'inventory-out-of-stock bg-red-100 hover:bg-red-200' : 'hover:bg-slate-50'} transition">
+                    <td class="p-4"><div class="flex items-center gap-3">${imageMarkup(p, 'w-12 h-12 shrink-0')}<div class="min-w-0"><div class="font-bold ${outOfStock ? 'text-red-700' : 'text-slate-800'}">${esc(p.name)}</div><div class="text-xs text-slate-500 font-mono">${esc(p.sku)}</div></div></div></td>
+                    <td class="p-4"><span class="px-2 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs">${esc(p.category)}</span></td>
+                    <td class="p-4 text-slate-600">MVR ${Number(p.cost || 0).toFixed(2)}</td>
+                    <td class="p-4 font-bold text-slate-800">MVR ${Number(p.price || 0).toFixed(2)}</td>
+                    <td class="p-4 text-center">${stockMarkup(p)}</td>
+                    <td class="p-4 text-right">${actionsMarkup(p)}</td>
+                </tr>`;
+            }).join('') || `<tr><td colspan="6" class="p-8 text-center text-slate-500">No products found.</td></tr>`;
+
+            grid.innerHTML = filtered.map(p => `
+                <article class="rounded-2xl border ${Number(p.stock || 0) <= 0 ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white'} ${Number(p.stock || 0) <= 0 ? 'shadow-sm shadow-red-100' : 'shadow-sm'} rounded-2xl p-3 flex flex-col min-w-0">
+                    <div class="h-40 sm:h-44 rounded-xl ${Number(p.stock || 0) <= 0 ? 'bg-red-100' : 'bg-slate-50'} flex items-center justify-center overflow-hidden mb-3">${imageMarkup(p, 'w-full h-full')}</div>
+                    <div class="min-w-0 flex-1">
+                        <div class="font-bold ${Number(p.stock || 0) <= 0 ? 'text-red-700' : 'text-slate-800'} leading-snug break-words">${esc(p.name)}</div>
+                        <div class="text-xs text-slate-500 font-mono mt-1">${esc(p.sku)}</div>
+                        <div class="mt-2"><span class="px-2 py-1 bg-slate-100 text-slate-600 rounded-lg text-[11px]">${esc(p.category)}</span></div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 mt-3 pt-3 border-t ${Number(p.stock || 0) <= 0 ? 'border-red-200' : 'border-slate-100'}">
+                        <div><div class="text-[10px] text-slate-500">Selling price</div><div class="font-extrabold text-slate-800">MVR ${Number(p.price || 0).toFixed(2)}</div></div>
+                        ${stockMarkup(p)}
+                    </div>
+                    <div class="text-xs text-slate-500 mt-2">Cost: MVR ${Number(p.cost || 0).toFixed(2)}</div>
+                    <div class="mt-3">${actionsMarkup(p)}</div>
+                </article>
+            `).join('') || '<div class="col-span-full p-8 text-center text-slate-500">No products found.</div>';
+
+            document.getElementById('inventory-grid-view')?.classList.toggle('hidden', view !== 'grid');
+            document.getElementById('inventory-list-view')?.classList.toggle('hidden', view !== 'list');
+            const gridButton = document.getElementById('inventory-grid-toggle');
+            const listButton = document.getElementById('inventory-list-toggle');
+            [gridButton, listButton].forEach(button => {
+                if (!button) return;
+                button.classList.remove('bg-pink-600', 'text-white', 'shadow-sm', 'text-slate-600');
+                button.classList.add('text-slate-600');
+            });
+            const activeButton = view === 'list' ? listButton : gridButton;
+            if (activeButton) {
+                activeButton.classList.remove('text-slate-600');
+                activeButton.classList.add('bg-pink-600', 'text-white', 'shadow-sm');
+            }
+        }
+
+        function adjustStock(id, qty) {
+            products = products.map(p => p.id === id ? { ...p, stock: Math.max(0, p.stock + qty) } : p);
+            refreshAll();
+        }
+
+        function ledgerEvents(){
+            const legacyFx=usdWalletTransactions.flatMap(t=>{
+                if(t.type==='buy'){
+                    if(cashLedgerTransactions.some(x=>x.id===t.id+'-MVR'||x.id===t.id+'-USD'))return [];
+                    return [{id:'legacy-'+t.id+'-m',date:t.date,currency:'MVR',amount:Number(t.mvr||Number(t.usd||0)*Number(t.rate||0)),direction:'out',description:'MVR used to buy USD',reference:t.id},{id:'legacy-'+t.id+'-u',date:t.date,currency:'USD',amount:Number(t.usd||0),direction:'in',description:'USD purchased',reference:t.id}];
+                }
+                if(cashLedgerTransactions.some(x=>x.id===t.id))return [];
+                return [{id:'legacy-'+t.id,date:t.date,currency:'USD',amount:Number(t.usd||0),direction:'out',description:'USD stock payment',reference:t.id}];
+            });
+            const legacySales=orders.filter(o=>o.status==='Sold'&&!cashLedgerTransactions.some(x=>x.id==='SALE-'+o.id)).map(o=>({id:'legacy-SALE-'+o.id,date:o.date,currency:o.paymentCurrency==='USD'?'USD':'MVR',amount:Number(o.total||0),direction:'in',description:'Sales receipt · '+getOrderNumber(o),reference:getOrderNumber(o)}));
+            const legacyExpenses=expenses.filter(e=>!cashLedgerTransactions.some(x=>x.id===e.id)).map(e=>({id:'legacy-'+e.id,date:e.date,currency:e.currency==='USD'?'USD':'MVR',amount:Number(e.amount||0),direction:'out',description:'Expense · '+(e.description||''),reference:e.id}));
+            const batches={};stockPurchases.forEach(p=>{if((p.currency||'MVR')!=='MVR')return;const key=p.batchId||p.id;if(!batches[key])batches[key]={id:'STOCK-'+key,date:p.date,currency:'MVR',amount:0,direction:'out',description:'Supplier stock purchase · '+(p.supplier||''),reference:key};batches[key].amount+=Number(p.total||0);});
+            const legacyStock=Object.values(batches).filter(x=>!cashLedgerTransactions.some(t=>t.id===x.id));
+            const normalizedLedger=cashLedgerTransactions.map(t=>{const e=expenses.find(x=>String(x.id)===String(t.id));return e?{...t,date:e.date,currency:e.currency==='USD'?'USD':'MVR',amount:Number(e.amount||0),direction:'out',description:'Expense · '+(e.description||''),reference:e.id}:t;});
+            return [...legacyFx,...legacySales,...legacyExpenses,...legacyStock,...normalizedLedger].filter(t=>String(t.date||'')>=cashLedgerStartDate);
+        }
+        function balanceFor(currency,through=null){return ledgerEvents().filter(t=>t.currency===currency&&(!through||String(t.date||'')<=through)).reduce((v,t)=>v+(t.direction==='in'?1:-1)*Number(t.amount||0),currency==='MVR'?mvrCashOpeningBalance:usdCashOpeningBalance);}
+        function usdWalletBalance(){return balanceFor('USD');}
+        function mvrCashBalance(){return balanceFor('MVR');}
+        function addLedger({id,direction,currency,amount,date,description,reference}){const v=Number(amount);if(!id||!['in','out'].includes(direction)||!['MVR','USD'].includes(currency)||!(v>0)||!date)return;const row={id,direction,currency,amount:v,date,description,reference};const i=cashLedgerTransactions.findIndex(x=>x.id===id);if(i<0)cashLedgerTransactions.unshift(row);else cashLedgerTransactions[i]=row;}
+        function removeLedger(id){cashLedgerTransactions=cashLedgerTransactions.filter(x=>x.id!==id);}
+        function saveCashOpeningBalances(e){e.preventDefault();const u=Number(document.getElementById('usd-cash-opening-input').value),d=document.getElementById('cash-ledger-start-date').value;if(!Number.isFinite(u)||u<0||!d){toast('Enter a valid opening USD balance and date');return;}usdCashOpeningBalance=u;cashLedgerStartDate=d;saveState();renderUsdWallet();renderCashLedgerReport();toast('Opening USD balance saved.');}
+
+        function updateCashLedgerPeriodControl(){
+            const mode=document.getElementById('cash-ledger-period')?.value||'monthly',month=document.getElementById('cash-ledger-month-select'),year=document.getElementById('cash-ledger-year-select');
+            if(!month||!year)return;
+            const currentYear=new Date().getFullYear(),previousYear=Number(year.value)||currentYear;
+            const years=Array.from({length:Math.max(1,currentYear-2026+1)},(_,i)=>String(2026+i));
+            year.innerHTML=years.map(y=>'<option value="'+y+'">'+y+'</option>').join('');
+            year.value=years.includes(String(previousYear))?String(previousYear):String(currentYear);
+            month.classList.toggle('hidden',mode==='yearly');
+        }
+        function renderCashLedgerReport(){
+            const mode=document.getElementById('cash-ledger-period')?.value||'monthly',year=document.getElementById('cash-ledger-year-select')?.value||String(new Date().getFullYear()),month=document.getElementById('cash-ledger-month-select')?.value||'01';
+            const start=mode==='yearly'?year+'-01-01':year+'-'+month+'-01',end=mode==='yearly'?year+'-12-31':new Date(Number(year),Number(month),0).toISOString().slice(0,10),ev=ledgerEvents();
+            const calc=c=>{const base=c==='MVR'?mvrCashOpeningBalance:usdCashOpeningBalance,sign=x=>x.direction==='in'?1:-1,prior=ev.filter(x=>x.currency===c&&x.date<start).reduce((n,x)=>n+sign(x)*Number(x.amount||0),base),rows=ev.filter(x=>x.currency===c&&x.date>=start&&x.date<=end),inc=rows.filter(x=>x.direction==='in').reduce((n,x)=>n+Number(x.amount||0),0),out=rows.filter(x=>x.direction==='out').reduce((n,x)=>n+Number(x.amount||0),0);return {prior,inc,out,close:prior+inc-out};};
+            for(const c of ['MVR','USD']){const x=calc(c),p=c.toLowerCase();for(const [k,n] of [['opening',x.prior],['in',x.inc],['out',x.out],['closing',x.close]]){const el=document.getElementById('cash-'+p+'-'+k);if(el)el.textContent=c+' '+n.toFixed(2);}}
+            const h=document.getElementById('cash-ledger-history');if(h){const rows=ev.filter(x=>x.date>=start&&x.date<=end).sort((a,b)=>b.date.localeCompare(a.date));h.innerHTML=rows.map(x=>'<div class="flex justify-between gap-3 border-b py-2 text-xs"><div><b>'+escapeBusinessText(x.description||'Cash movement')+'</b><p class="text-slate-500">'+escapeBusinessText(x.date)+' · '+escapeBusinessText(x.reference||'')+'</p></div><b class="'+(x.direction==='in'?'text-emerald-700':'text-rose-600')+'">'+(x.direction==='in'?'+':'−')+x.currency+' '+Number(x.amount).toFixed(2)+'</b></div>').join('')||'<p class="py-3 text-xs text-slate-500">No entries for this period.</p>';}
+        }
+        function renderUsdWallet(){
+            const balance=document.getElementById('usd-wallet-balance');
+            const mvrCash=document.getElementById('mvr-cash-balance');
+            const mvrTotal=document.getElementById('usd-wallet-mvr-total');
+            const history=document.getElementById('usd-wallet-history');
+            const bought=usdWalletTransactions.filter(t=>t.type==='buy');
+            const totalMvr=bought.reduce((sum,t)=>sum+Number(t.mvr||Number(t.usd||0)*Number(t.rate||0)),0);
+            if(balance)balance.textContent='USD '+usdWalletBalance().toFixed(2);
+            if(mvrCash){const profitEl=document.getElementById('cumulative-profit-total'),profitText=profitEl?.textContent||'',current=Number(profitText.replace(/[^0-9.-]/g,''));const value=Number.isFinite(current)?current:mvrCashBalance();mvrCash.textContent='MVR '+value.toFixed(2);mvrCash.className='text-2xl font-extrabold '+(value<0?'text-rose-700':'text-sky-800');}
+            const ui=document.getElementById('usd-cash-opening-input');if(ui&&document.activeElement!==ui)ui.value=usdCashOpeningBalance.toFixed(2);
+            const di=document.getElementById('cash-ledger-start-date');if(di&&document.activeElement!==di)di.value=cashLedgerStartDate;
+            if(mvrTotal)mvrTotal.textContent='Total MVR exchanged: MVR '+totalMvr.toFixed(2);
+            if(history){
+                const rows=usdWalletTransactions.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+                history.innerHTML=rows.length?rows.map(t=>{
+                    const isBuy=t.type==='buy';
+                    const label=isBuy?'USD purchased':'Supplier payment';
+                    const amount=(isBuy?'+':'−')+'USD '+Number(t.usd||0).toFixed(2);
+                    const detail=isBuy?'Rate: MVR '+Number(t.rate||0).toFixed(2)+' · MVR '+Number(t.mvr||0).toFixed(2):'Rate: MVR '+Number(t.rate||0).toFixed(2)+' · MVR '+Number(t.mvr||0).toFixed(2);
+                    return '<div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2"><div class="min-w-0"><p class="text-xs font-bold text-slate-700">'+label+'</p><p class="text-[10px] text-slate-500">'+escapeBusinessText(t.date||'')+' · '+detail+'</p></div><b class="shrink-0 text-xs '+(isBuy?'text-emerald-700':'text-rose-600')+'">'+amount+'</b></div>';
+                }).join(''):'<p class="text-xs text-slate-500">No USD transactions yet.</p>';
+            }
+        }
+        function saveUsdExchange(event){event.preventDefault();const usd=Number(document.getElementById('usd-exchange-amount').value),rate=Number(document.getElementById('usd-exchange-rate').value),date=document.getElementById('usd-exchange-date').value;if(!(usd>0&&rate>0&&date)){toast('Enter valid USD, exchange rate and date');return;}const id='FX-'+Date.now();usdWalletTransactions.unshift({id,type:'buy',usd,rate,mvr:usd*rate,date});saveState();renderUsdWallet();renderCashLedgerReport();renderCumulativeProfitTrend();renderMonthlySalesExpenses();document.getElementById('usd-exchange-amount').value='';document.getElementById('usd-exchange-rate').value='';toast('USD purchase recorded: MVR decreased and USD increased.');}
+        function updateStockPurchaseCurrencyFields(){const usd=document.getElementById('stock-purchase-currency')?.value==='USD';const shippingLabel=document.getElementById('stock-purchase-shipping-currency'),wrap=document.getElementById('stock-purchase-rate-wrap'),rate=document.getElementById('stock-purchase-rate');if(shippingLabel)shippingLabel.textContent=usd?'USD':'MVR';if(wrap)wrap.classList.toggle('hidden',!usd);if(rate)rate.required=usd;document.querySelectorAll('.stock-line-cost-currency').forEach(el=>el.textContent=usd?'USD':'MVR');}
+        function stockPurchaseProductOptions(selected=''){return '<option value="">Select product</option>'+products.slice().sort((a,b)=>{const x=String(a.sku||'').trim(),y=String(b.sku||'').trim();if(!x&&y)return 1;if(x&&!y)return -1;return x.localeCompare(y,undefined,{numeric:true,sensitivity:'base'});}).map(p=>'<option value="'+String(p.id).replace(/"/g,'&quot;')+'" '+(String(p.id)===String(selected)?'selected':'')+'>'+escapeBusinessText(p.sku||'No SKU')+' · '+escapeBusinessText(p.name)+'</option>').join('');}
+        function addStockPurchaseLine(productId='',qty='',cost=''){const wrap=document.getElementById('stock-purchase-lines');if(!wrap)return;const row=document.createElement('div');row.className='stock-purchase-line grid grid-cols-1 sm:grid-cols-12 gap-2 items-end rounded-lg bg-slate-800/70 p-2';row.innerHTML='<label class="text-[10px] font-semibold text-slate-400 sm:col-span-5">Product<select class="stock-line-product mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 text-white px-2 py-2 text-xs" onchange="renderStockPurchasePreview()" required>'+stockPurchaseProductOptions(productId)+'</select></label><label class="text-[10px] font-semibold text-slate-400 sm:col-span-2">Quantity<input class="stock-line-qty mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 text-white px-2 py-2 text-xs" type="number" min="1" step="1" value="'+qty+'" placeholder="Qty" oninput="renderStockPurchasePreview()" required></label><label class="text-[10px] font-semibold text-slate-400 sm:col-span-3">Unit cost (<span class="stock-line-cost-currency">'+(document.getElementById('stock-purchase-currency')?.value==='USD'?'USD':'MVR')+'</span>)<input class="stock-line-cost mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 text-white px-2 py-2 text-xs" type="number" min="0" step="0.01" value="'+cost+'" placeholder="0.00" oninput="renderStockPurchasePreview()" required></label><div class="sm:col-span-2"><button type="button" onclick="this.closest(\'.stock-purchase-line\').remove();renderStockPurchasePreview()" class="w-full rounded-lg border border-rose-900 px-2 py-2 text-xs text-rose-300">Remove</button></div>';wrap.appendChild(row);updateStockPurchaseCurrencyFields();renderStockPurchasePreview();}
+        function getStockPurchaseLines(){return Array.from(document.querySelectorAll('#stock-purchase-lines .stock-purchase-line')).map(row=>({row,productId:row.querySelector('.stock-line-product').value,qty:Number(row.querySelector('.stock-line-qty').value),unitCost:Number(row.querySelector('.stock-line-cost').value)}));}
+        function calculateStockPurchaseBatch(){const lines=getStockPurchaseLines(),shipping=Number(document.getElementById('stock-purchase-shipping')?.value||0),currency=document.getElementById('stock-purchase-currency')?.value||'MVR',rate=currency==='USD'?Number(document.getElementById('stock-purchase-rate')?.value):1,margin=Number(document.getElementById('stock-purchase-margin')?.value||40),valid=lines.filter(x=>x.productId&&Number.isInteger(x.qty)&&x.qty>0&&Number.isFinite(x.unitCost)&&x.unitCost>=0),purchaseValue=valid.reduce((n,x)=>n+x.qty*x.unitCost,0);return {lines:valid,shipping,currency,rate,margin,purchaseValue,valid:valid.length===lines.length&&valid.length>0&&purchaseValue>0&&Number.isFinite(shipping)&&shipping>=0&&Number.isFinite(rate)&&rate>0&&Number.isFinite(margin)&&margin>=0&&margin<100};}
+        function renderStockPurchasePreview(){const box=document.getElementById('stock-purchase-preview');if(!box)return;const d=calculateStockPurchaseBatch();if(!d.lines.length){box.innerHTML='<p class="text-xs text-slate-400">Add product lines to calculate landed costs and recommended retail prices.</p>';return;}const factor=d.rate||1,shippingMvr=d.shipping*factor,rows=d.lines.map(x=>{const value=x.qty*x.unitCost,allocated=d.purchaseValue?d.shipping*value/d.purchaseValue:0,landed=(value+allocated)*factor/x.qty,target=landed/(1-d.margin/100),retail=Math.ceil((target-1e-9)/5)*5,profit=retail-landed;return {...x,product:products.find(p=>String(p.id)===String(x.productId)),value,allocated,landed,target,retail,profit,batchProfit:profit*x.qty};});const fmt=n=>'MVR '+Number(n||0).toFixed(2);box.innerHTML='<div class="flex flex-wrap justify-between gap-2 mb-3"><p class="text-sm font-bold text-white">Landed cost & selling price preview</p><p class="text-xs text-amber-300">Shipping allocation: '+fmt(shippingMvr)+'</p></div><div class="overflow-x-auto"><table class="w-full text-left text-[10px] min-w-[760px]"><thead class="text-slate-400"><tr><th class="p-2">Product</th><th class="p-2 text-right">Shipping share</th><th class="p-2 text-right">Landed / piece</th><th class="p-2 text-right">Exact target</th><th class="p-2 text-right">Retail price</th><th class="p-2 text-right">Profit / piece</th><th class="p-2 text-right">Batch profit</th></tr></thead><tbody>'+rows.map(x=>'<tr class="border-t border-slate-800 text-slate-200"><td class="p-2">'+escapeBusinessText(x.product?.sku||'')+' · '+escapeBusinessText(x.product?.name||'')+' <span class="text-slate-500">('+x.qty+' pcs)</span></td><td class="p-2 text-right">'+fmt(x.allocated*factor)+'</td><td class="p-2 text-right">'+fmt(x.landed)+'</td><td class="p-2 text-right">'+fmt(x.target)+'</td><td class="p-2 text-right font-bold text-amber-300">'+fmt(x.retail)+'</td><td class="p-2 text-right">'+fmt(x.profit)+'</td><td class="p-2 text-right">'+fmt(x.batchProfit)+'</td></tr>').join('')+'</tbody></table></div><div class="mt-3 flex flex-wrap justify-between gap-2 text-xs text-slate-300"><span>Batch purchase value: '+fmt(d.purchaseValue*factor)+'</span><b class="text-emerald-300">Estimated batch gross profit: '+fmt(rows.reduce((n,x)=>n+x.batchProfit,0))+'</b></div><p class="mt-2 text-[10px] text-slate-500">Retail price is rounded UP to the next MVR 5 to preserve at least the selected gross margin. Preview is in MVR.</p>';}
+        function saveStockPurchase(event){event.preventDefault();const d=calculateStockPurchaseBatch(),supplier=document.getElementById('stock-purchase-supplier').value.trim(),date=document.getElementById('stock-purchase-date').value,notes=document.getElementById('stock-purchase-notes').value.trim();if(!supplier||!date||!d.valid){toast('Enter supplier, date, valid product lines, shipping and exchange rate.');return;}const ids=d.lines.map(x=>String(x.productId));if(new Set(ids).size!==ids.length){toast('Each product can only appear once in a batch. Combine quantities on the same product line.');return;}const totalInput=d.purchaseValue+d.shipping,totalMvr=totalInput*d.rate;if(d.currency==='USD'&&usdWalletBalance()+0.000001<totalInput){toast('Insufficient USD wallet balance for this supplier batch.');return;}const batchId='BATCH-'+Date.now(),applyPrices=document.getElementById('stock-purchase-apply-prices').checked;const rows=d.lines.map(x=>{const p=products.find(v=>String(v.id)===String(x.productId)),lineValue=x.qty*x.unitCost,allocated=d.purchaseValue?d.shipping*lineValue/d.purchaseValue:0,lineTotal=(lineValue+allocated)*d.rate,landed=lineTotal/x.qty,target=landed/(1-d.margin/100),retail=Math.ceil((target-1e-9)/5)*5,oldQty=Math.max(0,Number(p.stock)||0),oldCost=Math.max(0,Number(p.cost)||0);p.cost=(oldQty*oldCost+lineTotal)/(oldQty+x.qty);p.stock=oldQty+x.qty;if(applyPrices)p.price=retail;return {id:'STK-'+Date.now()+'-'+String(p.id),batchId,productId:p.id,productName:p.name,sku:p.sku||'',supplier,date,qty:x.qty,currency:d.currency,unitCost:x.unitCost,shippingCost:allocated,shippingCostMvr:allocated*d.rate,exchangeRate:d.rate,total:lineTotal,originalTotal:lineValue+allocated,landedCostPerPiece:landed,targetPrice:target,retailPrice:retail,margin:d.margin,notes};});stockPurchases.unshift(...rows);if(d.currency==='USD'&&totalInput>0){const fx='FX-'+Date.now()+'-USE';usdWalletTransactions.unshift({id:fx,type:'use',usd:totalInput,rate:d.rate,mvr:totalMvr,date,stockPurchaseId:batchId,description:'Supplier batch: stock and allocated shipping'});addLedger({id:fx,direction:'out',currency:'USD',amount:totalInput,date,description:'Supplier stock purchase · '+supplier,reference:batchId});}else if(d.currency==='MVR'&&totalInput>0)addLedger({id:'STOCK-'+batchId,direction:'out',currency:'MVR',amount:totalInput,date,description:'Supplier stock purchase · '+supplier,reference:batchId});saveState();document.getElementById('stock-purchase-form').reset();document.getElementById('stock-purchase-lines').innerHTML='';document.getElementById('stock-purchase-date').value=new Date().toISOString().slice(0,10);document.getElementById('stock-purchase-margin').value='40';addStockPurchaseLine();updateStockPurchaseCurrencyFields();renderInventory();renderStockPurchases();renderUsdWallet();renderCumulativeProfitTrend();renderMonthlySalesExpenses();toast('Supplier batch saved. Shipping allocated by purchase value and landed costs added to inventory.');}
+        function deleteStockPurchase(id) {
+            const record=stockPurchases.find(p=>String(p.id)===String(id));
+            if(!record)return;
+            confirmDialog('Delete this purchase record? This will not change current stock quantities.',()=>{
+                stockPurchases=stockPurchases.filter(p=>String(p.id)!==String(id));
+                saveState();renderStockPurchases();toast('Purchase record deleted. Stock quantity was not changed.');
+            });
+        }
+        function renderStockPurchases() {
+            const date=document.getElementById('stock-purchase-date');if(date&&!date.value)date.value=new Date().toISOString().slice(0,10);
+            const lines=document.getElementById('stock-purchase-lines');if(lines&&!lines.children.length)addStockPurchaseLine();
+            const count=document.getElementById('stock-purchase-count');if(count)count.textContent=String(stockPurchases.length);
+            const total=document.getElementById('stock-purchase-total');if(total)total.textContent='MVR '+stockPurchases.reduce((sum,p)=>sum+Number(p.total||0),0).toFixed(2);
+            const query=(document.getElementById('stock-purchase-search')?.value||'').trim().toLowerCase();
+            const records=stockPurchases.filter(p=>(String(p.productName||'')+' '+String(p.sku||'')+' '+String(p.supplier||'')+' '+String(p.notes||'')+' '+String(p.batchId||'')).toLowerCase().includes(query)).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+            const list=document.getElementById('stock-purchase-history');renderUsdWallet();
+            if(list)list.innerHTML=records.length?records.map(p=>'<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3"><div class="min-w-0"><p class="text-sm font-bold text-slate-800">'+escapeBusinessText(p.productName)+'</p><p class="text-xs text-slate-500">'+escapeBusinessText(p.sku)+' · '+escapeBusinessText(p.supplier)+' · '+escapeBusinessText(p.date)+(p.batchId?' · '+escapeBusinessText(p.batchId):'')+'</p>'+(p.notes?'<p class="text-xs text-slate-400 mt-1">'+escapeBusinessText(p.notes)+'</p>':'')+'</div><div class="flex items-center justify-between sm:justify-end gap-4"><div class="text-right"><p class="text-xs text-slate-600">'+Number(p.qty||0)+' × '+(p.currency||'MVR')+' '+Number(p.unitCost||0).toFixed(2)+'</p>'+(Number(p.shippingCost||0)>0?'<p class="text-[10px] text-slate-500">Allocated supplier shipping: '+(p.currency||'MVR')+' '+Number(p.shippingCost).toFixed(2)+'</p>':'')+'<b class="text-sm text-amber-600">Landed inventory cost: MVR '+Number(p.total||0).toFixed(2)+'</b>'+(p.retailPrice?'<p class="text-[10px] text-slate-500">Recommended retail: MVR '+Number(p.retailPrice).toFixed(2)+'</p>':'')+'</div><button type="button" onclick="deleteStockPurchase(\''+String(p.id).replace(/'/g,'&#39;')+'\')" class="px-3 py-2 text-xs font-semibold text-rose-500 hover:bg-rose-50 rounded-lg">Delete</button></div></div>').join(''):'<p class="text-xs text-slate-500 text-center py-4">No stock purchase records found.</p>';
+        }
+
+        function getOrdersView() {
+            try { return localStorage.getItem('styve-orders-view') === 'list' ? 'list' : 'grid'; }
+            catch (error) { return 'grid'; }
+        }
+
+        function setOrdersView(view) {
+            const selected = view === 'list' ? 'list' : 'grid';
+            try { localStorage.setItem('styve-orders-view', selected); } catch (error) {}
+            renderOrders();
+        }
+
+        function renderOrders() {
+            const search = (document.getElementById('order-search')?.value || '').trim().toLowerCase();
+            const phoneSearch = search.replace(/\\D/g, '');
+            const tbody = document.getElementById('orders-table-body');
+            const grid = document.getElementById('orders-grid-body');
+            const view = getOrdersView();
+            const filtered = orders.filter(o => {
+                const orderId = String(getOrderNumber(o) || '').toLowerCase();
+                const internalOrderId = String(o.id || '').toLowerCase();
+                const customerName = String(o.customerName || o.customer || o.name || '').toLowerCase();
+                const instagram = String(o.igHandle || '').toLowerCase();
+                const phoneDigits = String(o.phone || '').replace(/\\D/g, '');
+                return orderId.includes(search) || internalOrderId.includes(search) || customerName.includes(search) || instagram.includes(search) ||
+                    (phoneSearch.length > 0 && phoneDigits.includes(phoneSearch));
+            });
+            // Keep pending orders at the top in both grid and list views.
+            // Stable sorting preserves the existing order within each status group.
+            filtered.sort((a, b) => Number(b.status === 'Pending') - Number(a.status === 'Pending'));
+            const esc = value => escapeBusinessText(value);
+            const statusOptions = o => ['Pending','Shipped','Sold','Cancelled'].map(status =>
+                `<option ${o.status === status ? 'selected' : ''}>${status}</option>`
+            ).join('');
+            const itemsMarkup = o => (o.items || []).map(item => {
+                const product = products.find(p => String(p.id) === String(item.productId));
+                const photo = product?.image
+                    ? `<img src="${esc(product.image)}" alt="" class="w-9 h-9 rounded-lg bg-white object-contain p-1 shrink-0">`
+                    : `<span class="w-9 h-9 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center shrink-0"><i class="fa-solid fa-box"></i></span>`;
+                const sku = product?.sku || item.sku || '';
+                return `<div class="flex items-center gap-2 min-w-0"><span class="shrink-0">${photo}</span><span class="min-w-0 break-words"><span>${esc(item.name || 'Product')} <strong class="text-pink-500">×${Number(item.qty || 0)}</strong></span>${sku ? `<span class="block text-[10px] text-slate-500 font-mono mt-0.5">SKU: ${esc(sku)}</span>` : ''}</span></div>`;
+            }).join('') || '<span class="text-slate-400 italic">No items</span>';
+            const statusMarkup = o => `<select aria-label="Order status" onchange="updateOrderStatus('${esc(o.id)}', this.value)" class="max-w-full ${o.status === 'Sold' ? 'bg-red-600 border-red-700 text-white' : 'bg-slate-950 border-slate-700 text-slate-100'} border rounded-lg px-2 py-1.5 text-xs font-semibold focus:outline-none">${statusOptions(o)}</select>`;
+            const actionsMarkup = o => `<div class="flex items-center gap-2 flex-wrap">
+                <button onclick="printOrderDocument('${esc(o.id)}','invoice','pdf')" class="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-semibold whitespace-nowrap"><i class="fa-solid fa-file-pdf mr-1"></i>Invoice PDF</button>
+                <button onclick="printOrderDocument('${esc(o.id)}','invoice','jpeg')" class="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-semibold whitespace-nowrap"><i class="fa-solid fa-image mr-1"></i>Invoice JPEG</button>
+                <button onclick="printOrderDocument('${esc(o.id)}','receipt','pdf')" class="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-lg text-xs font-semibold whitespace-nowrap"><i class="fa-solid fa-file-pdf mr-1"></i>Receipt PDF</button>
+                <button onclick="printOrderDocument('${esc(o.id)}','receipt','jpeg')" class="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-lg text-xs font-semibold whitespace-nowrap"><i class="fa-solid fa-image mr-1"></i>Receipt JPEG</button>
+                ${o.status === 'Sold' ? '' : `<button onclick="editOrder('${esc(o.id)}')" class="px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-lg text-xs font-semibold whitespace-nowrap"><i class="fa-solid fa-pen-to-square mr-1"></i>Edit</button>`}
+                <button onclick="sendOrderToDeliveryWhatsApp('${esc(o.id)}')" class="px-2.5 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 rounded-lg text-xs font-semibold whitespace-nowrap"><i class="fa-brands fa-whatsapp mr-1"></i>${o.deliverySentAt ? 'Resend' : 'Send to Delivery'}</button>
+                ${o.deliverySentAt ? '<span class="text-[10px] text-emerald-600 font-semibold whitespace-nowrap"><i class="fa-solid fa-check mr-1"></i>Sent</span>' : `<button onclick="markOrderDeliverySent('${esc(o.id)}')" class="px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[10px] font-semibold whitespace-nowrap">Mark sent</button>`}
+                <button onclick="deleteOrder('${esc(o.id)}')" class="text-rose-500 hover:text-rose-700 transition px-1" title="Delete order"><i class="fa-solid fa-trash"></i></button>
+            </div>`;
+            const customerMarkup = o => `<div class="min-w-0">${o.customerName ? `<div class="font-semibold text-slate-800 break-words">${esc(o.customerName)}</div>` : ''}<div class="font-bold text-pink-600 break-words">${esc(o.igHandle || 'Instagram customer')}</div><div class="text-xs text-slate-500 break-words">${esc(o.phone || '')}</div><div class="text-xs text-slate-500 break-words">${esc(o.deliveryType || 'Address')}</div><div class="text-xs text-slate-500 break-words">${esc(o.deliveryType === 'Boat/Ferry' ? (o.boatFerryDetails || '—') : (o.address || ''))}</div></div>`;
+
+            tbody.innerHTML = filtered.map(o => `
+                <tr class="${o.status === 'Sold' ? 'bg-red-100 hover:bg-red-200 border-l-4 border-red-600' : 'hover:bg-slate-50'} transition">
+                    <td class="p-4 font-mono font-bold text-slate-800">${esc(getOrderNumber(o))}<div class="text-xs text-slate-500 font-normal">${esc(o.date || '')}</div></td>
+                    <td class="p-4">${customerMarkup(o)}</td>
+                    <td class="p-4 text-xs text-slate-600"><div class="space-y-2 min-w-[150px]">${itemsMarkup(o)}</div></td>
+                    <td class="p-4 font-bold text-slate-800 whitespace-nowrap">MVR ${Number(o.total || 0).toFixed(2)}</td>
+                    <td class="p-4">${statusMarkup(o)}</td>
+                    <td class="p-4 text-right">${actionsMarkup(o)}</td>
+                </tr>
+            `).join('') || `<tr><td colspan="6" class="p-8 text-center text-slate-500">No orders found.</td></tr>`;
+
+            grid.innerHTML = filtered.map(o => `
+                <article class="rounded-2xl border ${o.status === 'Sold' ? 'border-red-400 bg-red-100' : 'border-slate-200 bg-white'} p-4 shadow-sm flex flex-col min-w-0">
+                    <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+                        <div class="min-w-0"><div class="font-mono font-bold text-slate-800 break-all">${esc(getOrderNumber(o))}</div><div class="text-xs text-slate-500 mt-1">${esc(o.date || '')}</div></div>
+                        <div class="shrink-0">${statusMarkup(o)}</div>
+                    </div>
+                    <div class="py-3 border-b border-slate-100">${customerMarkup(o)}</div>
+                    <div class="py-3 space-y-2 text-xs text-slate-600 flex-1">${itemsMarkup(o)}</div>
+                    <div class="flex items-center justify-between gap-3 py-3 border-t border-slate-100">
+                        <span class="text-xs text-slate-500">Order total</span>
+                        <strong class="text-lg text-slate-800">MVR ${Number(o.total || 0).toFixed(2)}</strong>
+                    </div>
+                    <div class="pt-2 border-t border-slate-100">${actionsMarkup(o)}</div>
+                </article>
+            `).join('') || '<div class="col-span-full p-8 text-center text-slate-500">No orders found.</div>';
+
+            const gridView = document.getElementById('orders-grid-view');
+            const listView = document.getElementById('orders-list-view');
+            if (gridView) {
+                gridView.classList.toggle('hidden', view !== 'grid');
+                gridView.style.display = view === 'grid' ? 'block' : 'none';
+            }
+            if (listView) {
+                listView.classList.toggle('hidden', view !== 'list');
+                listView.style.display = view === 'list' ? 'block' : 'none';
+            }
+            const gridButton = document.getElementById('orders-grid-toggle');
+            const listButton = document.getElementById('orders-list-toggle');
+            [gridButton, listButton].forEach(button => {
+                if (!button) return;
+                button.classList.remove('bg-indigo-500', 'text-white', 'shadow-sm', 'text-slate-300');
+                button.classList.add('text-slate-300');
+            });
+            const activeButton = view === 'list' ? listButton : gridButton;
+            if (activeButton) {
+                activeButton.classList.remove('text-slate-300');
+                activeButton.classList.add('bg-indigo-500', 'text-white', 'shadow-sm');
+            }
+        }
+        function printOrderDocument(id, type, format = 'pdf') {
+            // Generate a document in PDF or JPEG format and use the native share sheet where supported.
+            saveOrderPdf(id, type, format);
+        }
+
+        let pdfJsLoadPromise = null;
+        function loadPdfJs() {
+            if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+            if (pdfJsLoadPromise) return pdfJsLoadPromise;
+            pdfJsLoadPromise = new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+                script.onload = () => {
+                    if (!window.pdfjsLib) return reject(new Error('PDF image converter did not load.'));
+                    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                    resolve(window.pdfjsLib);
+                };
+                script.onerror = () => reject(new Error('Could not load the JPEG converter. Check your internet connection and try again.'));
+                document.head.appendChild(script);
+            });
+            return pdfJsLoadPromise;
+        }
+
+        async function shareOrDownloadDocument(blob, filename, title, mimeType) {
+            const file = new File([blob], filename, { type: mimeType });
+            if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+                try { await navigator.share({ files: [file], title, text: title }); return; }
+                catch (error) { if (error && error.name === 'AbortError') return; }
+            }
+            downloadPdfBlob(blob, filename);
+        }
+
+        async function saveOrderPdf(id,type,format='pdf'){
+const o=orders.find(x=>String(x.id)===String(id));if(!o){toast('Order not found');return;}const rec=type==='receipt',num=(rec?'REC-':'INV-')+String(String(getOrderNumber(o)).match(/(\\d{4})$/)?.[1]||'0001'),ds=Array.isArray(o.invoiceDiscounts)?o.invoiceDiscounts:[],ship=Number(o.shipping||o.shippingFee||0);
+if(!rec && o.status !== 'Sold'){for(let i=0;i<(o.items||[]).length;i++){const it=o.items[i],gross=Number(it.qty||0)*Number(it.price||0),v=prompt('Discount for '+(it.name||'Product')+' (MVR):',Number(ds[i]||0).toFixed(2));if(v===null)return;const d=Number(v);if(!Number.isFinite(d)||d<0||d>gross){toast('Invalid discount amount');return;}ds[i]=d;}o.invoiceDiscounts=ds;saveState();} else if(!rec && o.status === 'Sold'){toast('Discounts cannot be changed on sold orders.');}
+const rows=(o.items||[]).map((it,i)=>{const p=products.find(x=>String(x.id)===String(it.productId)),q=Number(it.qty||0),pr=Number(it.price||0),d=Math.min(q*pr,Math.max(0,Number(ds[i]||0)));return{name:it.name||'Product',sku:it.sku||it.sku_code||p?.sku||'-',q,pr,d,net:q*pr-d};}),sub=rows.reduce((a,x)=>a+x.q*x.pr,0),disc=rows.reduce((a,x)=>a+x.d,0),total=Math.max(0,sub-disc+ship),paid=rec&&(/paid|fully paid/i.test(String(o.payment||''))||['Paid','Sold','Shipped'].includes(o.status))?total:0;
+const safe=v=>String(v??'').normalize('NFKD').replace(/[^\x20-\x7E]/g,'?'),esc=v=>safe(v).replaceAll(String.fromCharCode(92),String.fromCharCode(92,92)).replaceAll('(',String.fromCharCode(92)+'(').replaceAll(')',String.fromCharCode(92)+')'),c=[];
+const t=(x,y,z,v,b=false,col='0.12 0.16 0.22')=>c.push(col+' rg BT /'+(b?'F2':'F1')+' '+z+' Tf '+x+' '+y+' Td ('+esc(v)+') Tj ET'),r=(x,y,w,h,col)=>c.push(col+' rg '+x+' '+y+' '+w+' '+h+' re f'),l=(x,y,X,Y)=>c.push('0.82 0.85 0.89 RG 1 w '+x+' '+y+' m '+X+' '+Y+' l S');
+r(0,785,612,57,'1 1 1');t(425,811,19,rec?'RECEIPT':'INVOICE',true,'0.08 0.11 0.17');t(425,793,9,num,false,'0.35 0.39 0.45');l(42,785,570,785);
+try{const im=new Image();im.src='./assets/styve-banner.png';await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;setTimeout(no,5000)});const cv=document.createElement('canvas');cv.width=300;cv.height=100;const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,300,100);cx.drawImage(im,0,0,300,100);const px=cx.getImageData(0,0,300,100).data;let hx='';for(let i=0;i<px.length;i+=4)hx+=[px[i],px[i+1],px[i+2]].map(n=>n.toString(16).padStart(2,'0')).join('');c.push('q 150 0 0 50 42 789 cm BI /W 300 /H 100 /CS /RGB /BPC 8 /F /ASCIIHexDecode ID '+hx+'> EI Q');}catch(e){console.warn('Styve banner logo could not be loaded into PDF:',e);}
+const cust=o.customerName||o.igHandle||o.customer||'Customer',del=o.deliveryType==='Boat/Ferry'?(o.boatFerryDetails||''):(o.address||'');t(42,757,9,'ORDER REFERENCE',true,'0.42 0.47 0.54');t(42,739,12,String(getOrderNumber(o)),true);t(330,757,9,'DATE',true,'0.42 0.47 0.54');t(330,739,12,o.date||new Date().toISOString().slice(0,10),true);
+r(42,670,528,48,'0.96 0.97 0.98');t(56,699,9,'BILL TO',true,'0.42 0.47 0.54');t(56,681,12,cust,true);t(320,699,9,'CONTACT / PAYMENT',true,'0.42 0.47 0.54');t(320,681,10,(o.phone||'-')+' | '+(o.payment||'-'));if(del)t(42,648,9,'DELIVERY: '+(o.deliveryType||'Address')+' - '+del);
+const top=del?616:642;r(42,top-22,528,22,'0.09 0.13 0.20');t(50,top-15,8,'ITEM / SKU',true,'1 1 1');t(330,top-15,8,'QTY',true,'1 1 1');t(365,top-15,8,'UNIT',true,'1 1 1');t(425,top-15,8,'DISCOUNT',true,'1 1 1');t(510,top-15,8,'NET',true,'1 1 1');let y=top-43;
+rows.forEach((x,i)=>{if(i%2===0)r(42,y-8,528,28,'0.97 0.98 0.99');t(50,y+5,9,x.name.slice(0,38),true);t(50,y-7,7,'SKU: '+x.sku.slice(0,40),false,'0.42 0.47 0.54');t(332,y,9,String(x.q));t(365,y,8,x.pr.toFixed(2));t(425,y,8,x.d.toFixed(2));t(510,y,8,x.net.toFixed(2));y-=30;});
+y=Math.min(y-8,top-48-rows.length*30);l(340,y+10,570,y+10);const totalRow=(label,val,bold=false)=>{t(365,y,9,label,bold);t(490,y,9,'MVR '+Number(val).toFixed(2),bold);y-=19;};totalRow('Subtotal',sub);if(disc)totalRow('Discount',-disc);if(ship)totalRow('Shipping',ship);l(355,y+7,570,y+7);y-=9;totalRow('TOTAL',total,true);if(rec){totalRow('Amount received',paid);totalRow('Balance due',Math.max(0,total-paid),true);}l(42,82,570,82);t(42,62,9,'Thank you for '+(rec?'your payment':'choosing Styve')+'.',true,'0.30 0.35 0.42');t(42,45,7,'STYVE | Official sales document',false,'0.55 0.59 0.64');
+const content=c.join('\n'),objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>','<< /Length '+content.length+' >>\nstream\n'+content+'\nendstream'];let pdf='%PDF-1.4\n',off=[0];objs.forEach((x,i)=>{off.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+x+'\nendobj\n';});const xr=pdf.length;pdf+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n';for(let i=1;i<off.length;i++)pdf+=String(off[i]).padStart(10,'0')+' 00000 n \n';pdf+='trailer\n<< /Size '+(objs.length+1)+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF';const pdfBlob=new Blob([pdf],{type:'application/pdf'});
+const documentTitle=rec?'Styve payment receipt':'Styve invoice';
+if(format==='jpeg'){
+    try {
+        const pdfjs=await loadPdfJs();
+        const data=new Uint8Array(await pdfBlob.arrayBuffer());
+        const loaded=await pdfjs.getDocument({data}).promise;
+        const page=await loaded.getPage(1);
+        const viewport=page.getViewport({scale:2.5});
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+        const context=canvas.getContext('2d');
+        if(!context)throw new Error('JPEG export is not supported on this device.');
+        context.fillStyle='#ffffff';context.fillRect(0,0,canvas.width,canvas.height);
+        await page.render({canvasContext:context,viewport,background:'#ffffff'}).promise;
+        const jpegBlob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Could not create JPEG image.')),'image/jpeg',0.94));
+        await shareOrDownloadDocument(jpegBlob,num+'.jpg',documentTitle+' (JPEG)','image/jpeg');
+        canvas.width=0;canvas.height=0;
+    } catch(error) { console.error('JPEG export failed:',error);toast(error.message||'Could not create JPEG. Please try again.'); }
+} else {
+    await shareOrDownloadDocument(pdfBlob,num+'.pdf',documentTitle,'application/pdf');
+}
+}
+
+        function downloadPdfBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url; link.download = filename; link.style.display = 'none';
+            document.body.appendChild(link); link.click(); link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+            toast('PDF created. If it did not save automatically, use your browser download/share options.');
+        }
+
+        function buildDeliveryWhatsAppMessage(order) {
+            const itemLines = (order.items || []).map(item => {
+                const matchedProduct = (products || []).find(product =>
+                    (item.productId != null && String(product.id) === String(item.productId)) ||
+                    (item.product_id != null && String(product.id) === String(item.product_id)) ||
+                    (item.id != null && String(product.id) === String(item.id)) ||
+                    (item.name && String(product.name || '').trim().toLowerCase() === String(item.name).trim().toLowerCase())
+                );
+                const sku = item.sku || item.sku_code || matchedProduct?.sku || '—';
+                return `• ${item.name || 'Product'} (SKU: ${sku}) × ${Number(item.qty || 0)} — MVR ${(Number(item.price || 0) * Number(item.qty || 0)).toFixed(2)}`;
+            });
+            return [
+                '🚚 *STYVE — NEW DELIVERY ORDER*',
+                '',
+                `Order: ${getOrderNumber(order)}`,
+                `Date: ${order.date || '—'}`,
+                `Customer: ${order.igHandle || '—'}`,
+                `Phone: ${order.phone || '—'}`,
+                `Delivery to: ${order.deliveryType || 'Address'}`,
+                ...(order.deliveryType === 'Boat/Ferry'
+                    ? [`Boat/Ferry details: ${order.boatFerryDetails || '—'}`]
+                    : [`Delivery address: ${order.address || '—'}`]),
+                '',
+                '*Items:*',
+                ...(itemLines.length ? itemLines : ['• No items recorded']),
+                '',
+                `*TOTAL: MVR ${Number(order.total || 0).toFixed(2)}*`,
+                `Payment: ${order.payment || '—'}`,
+                '',
+                'Please arrange delivery and update the team.'
+            ].join('\n');
+        }
+
+        function sendOrderToDeliveryWhatsApp(id) {
+            const order = orders.find(o => String(o.id) === String(id));
+            if (!order) { toast('Order not found'); return; }
+            const url = 'https://wa.me/?text=' + encodeURIComponent(buildDeliveryWhatsAppMessage(order));
+            const popup = window.open(url, '_blank', 'noopener,noreferrer');
+            if (!popup) {
+                toast('WhatsApp could not be opened. Allow pop-ups and try again.');
+                return;
+            }
+            toast('Order message opened in WhatsApp. Send it to your delivery group.');
+        }
+
+        function markOrderDeliverySent(id) {
+            const order = orders.find(o => String(o.id) === String(id));
+            if (!order) { toast('Order not found'); return; }
+            if (order.deliverySentAt) return;
+            order.deliverySentAt = new Date().toISOString();
+            refreshAll();
+            toast('Order marked as sent to delivery');
+        }
+
+        function applyOrderStock(order, direction) {
+            // Deduct on entry to Sold and restore on exit. Aggregate repeated product lines
+            // so stock validation is accurate and all-or-nothing.
+            const requirementsByProduct = new Map();
+            (order.items || []).forEach(item => {
+                const productId = String(item.productId);
+                const existing = requirementsByProduct.get(productId);
+                const qty = Math.max(0, Number(item.qty) || 0);
+                if (existing) existing.qty += qty;
+                else requirementsByProduct.set(productId, {
+                    product: products.find(p => String(p.id) === productId),
+                    qty,
+                    name: item.name || 'Product'
+                });
+            });
+            const requirements = Array.from(requirementsByProduct.values());
+            if (direction < 0) {
+                const missing = requirements.find(x => !x.product && x.qty > 0);
+                if (missing) {
+                    toast(`Cannot mark as Sold: ${missing.name} is no longer in inventory.`);
+                    return false;
+                }
+                const shortage = requirements.find(x => x.product && Number(x.product.stock || 0) < x.qty);
+                if (shortage) {
+                    toast(`Not enough stock for ${shortage.name}. Available: ${shortage.product.stock}`);
+                    return false;
+                }
+            }
+            requirements.forEach(x => {
+                if (x.product) x.product.stock = Math.max(0, Number(x.product.stock || 0) + direction * x.qty);
+            });
+            return true;
+        }
+
+        function recordSoldOrder(order,yes){const id='SALE-'+order.id;if(!yes){removeLedger(id);return;}addLedger({id,direction:'in',currency:order.paymentCurrency==='USD'?'USD':'MVR',amount:Number(order.paymentAmount??order.total??0),date:order.date||new Date().toISOString().slice(0,10),description:'Sales receipt · '+getOrderNumber(order),reference:getOrderNumber(order)});}
+        function updateOrderStatus(id, status) {
+            const order = orders.find(o => String(o.id) === String(id));
+            if (!order) return;
+            if (order.status === status) return;
+
+            const wasSold = order.status === 'Sold';
+            const willBeSold = status === 'Sold';
+
+            // A status transition changes stock exactly once: entering Sold deducts;
+            // leaving Sold (including Sold -> Cancelled) restores.
+            if (!wasSold && willBeSold && !applyOrderStock(order, -1)) {
+                renderOrders();
+                return;
+            }
+            if (wasSold && !willBeSold && !applyOrderStock(order, 1)) {
+                renderOrders();
+                return;
+            }
+
+            const updated={...order,status};recordSoldOrder(updated,willBeSold);orders = orders.map(o => String(o.id) === String(id) ? updated : o);
+            refreshAll();
+            toast(willBeSold && !wasSold
+                ? "Sale recorded and stock deducted"
+                : wasSold && !willBeSold
+                    ? "Stock restored"
+                    : status === 'Cancelled'
+                        ? "Order cancelled. Stock unchanged."
+                        : "Order status updated");
+        }
+
+        function renderInbox() {
+            const list = document.getElementById('inbox-chats-list');
+            list.innerHTML = chats.map(c => `
+                <div onclick="selectChat('${c.id}')" class="p-4 cursor-pointer hover:bg-slate-800/60 border-b border-slate-800 transition ${c.id === activeChatId ? 'bg-slate-800 border-l-4 border-rose-500' : ''}">
+                    <div class="font-bold text-sm text-white">${c.handle}</div>
+                    <div class="text-xs text-slate-400 truncate mt-0.5">${c.messages[c.messages.length - 1]?.text || ''}</div>
+                </div>
+            `).join('');
+            if (activeChatId) renderActiveChat();
+        }
+
+        function selectChat(id) { activeChatId = id; renderInbox(); }
+
+        function renderActiveChat() {
+            const chat = chats.find(c => c.id === activeChatId);
+            if (!chat) return;
+            document.getElementById('chat-handle').textContent = chat.handle;
+            document.getElementById('chat-input-text').disabled = false;
+            document.getElementById('chat-send-btn').disabled = false;
+            
+            document.getElementById('chat-messages-container').innerHTML = (chat.messages || []).map(m => `
+                <div class="flex ${m.sender === 'me' ? 'justify-end' : 'justify-start'}">
+                    <div class="p-3 rounded-2xl text-xs sm:text-sm max-w-[75%] ${m.sender === 'me' ? 'bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow-md' : 'bg-slate-800 text-slate-200 border border-slate-700/60'}">${m.text}</div>
+                </div>
+            `).join('');
+            const container = document.getElementById('chat-messages-container');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function sendChatMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input-text');
+            const txt = input.value.trim();
+            if (!txt || !activeChatId) return;
+            const chat = chats.find(c => c.id === activeChatId);
+            chat.messages.push({ sender: 'me', text: txt });
+            input.value = '';
+            saveState();
+            renderActiveChat();
+        }
+
+        function refreshOrderProductOptions() {
+            const sel = document.getElementById('order-product-select');
+            if (!sel) return;
+            const available = products.filter(p => Number(p.stock || 0) > 0);
+            sel.innerHTML = available.length
+                ? available.map(p => `<option value="${p.id}">${p.sku ? p.sku + ' · ' : ''}${p.name} (MVR ${p.price} | Stock: ${p.stock})</option>`).join('')
+                : '<option value="">No products in stock</option>';
+            sel.disabled = available.length === 0;
+            const addButton = document.querySelector('#order-product-select')?.parentElement?.querySelector('button[onclick="addItemToOrderCart()"]');
+            if (addButton) addButton.disabled = available.length === 0;
+        }
+
+        function openNewOrderModal() {
+            orderCart = [];
+            renderOrderCart();
+            document.getElementById('order-form').reset();
+            refreshOrderProductOptions();
+            toggleOrderDeliveryFields();
+            document.getElementById('order-modal').classList.remove('hidden');
+        }
+
+        let editingOrderId = null;
+
+        function closeOrderModal() { document.getElementById('order-modal').classList.add('hidden'); editingOrderId = null; }
+
+        function toggleOrderDeliveryFields() {
+            const type = document.getElementById('order-delivery-type')?.value || 'Address';
+            const addressWrap = document.getElementById('order-address-wrap');
+            const boatWrap = document.getElementById('order-boat-ferry-wrap');
+            const address = document.getElementById('order-address');
+            const boatDetails = document.getElementById('order-boat-ferry-details');
+            const isAddress = type === 'Address';
+            addressWrap?.classList.toggle('hidden', !isAddress);
+            boatWrap?.classList.toggle('hidden', isAddress);
+            if (address) { address.required = isAddress; if (!isAddress) address.value = ''; }
+            if (boatDetails) { boatDetails.required = !isAddress; if (isAddress) boatDetails.value = ''; }
+        }
+
+        function addItemToOrderCart() {
+            const pId = parseInt(document.getElementById('order-product-select').value);
+            const qty = parseInt(document.getElementById('order-product-qty').value);
+            const prod = products.find(p => p.id === pId);
+            if (!prod) { toast('No available product selected.'); return; }
+            if (Number(prod.stock || 0) <= 0) {
+                refreshOrderProductOptions();
+                toast('Cannot add this product: it is out of stock.');
+                return;
+            }
+            if (!Number.isInteger(qty) || qty < 1) { toast('Enter a valid quantity.'); return; }
+
+            const existing = orderCart.find(i => String(i.productId) === String(pId));
+            if (existing) { existing.qty += qty; } else { orderCart.push({ productId: prod.id, sku: prod.sku || '', name: prod.name, qty, price: prod.price }); }
+            renderOrderCart();
+        }
+
+        function removeOrderCartItem(index) {
+            if (!Number.isInteger(index) || index < 0 || index >= orderCart.length) return;
+            orderCart.splice(index, 1);
+            renderOrderCart();
+        }
+
+        function setOrderCartQuantity(index, value) {
+            if (!orderCart[index]) return;
+            const qty = Math.max(1, Math.floor(Number(value) || 1));
+            orderCart[index].qty = qty;
+            renderOrderCart();
+        }
+        function changeOrderCartQuantity(index, delta) {
+            if (!orderCart[index]) return;
+            setOrderCartQuantity(index, Number(orderCart[index].qty || 1) + delta);
+        }
+
+        function renderOrderCart() {
+            const container = document.getElementById('order-cart-items');
+            let total = 0;
+            if (!orderCart.length) {
+                container.innerHTML = `<p class="text-slate-500 text-xs italic">No items added yet.</p>`;
+            } else {
+                container.innerHTML = orderCart.map((item, index) => {
+                    const lineTotal = Number(item.price || 0) * Number(item.qty || 0);
+                    total += lineTotal;
+                    return `<div class="flex flex-wrap justify-between items-center text-xs bg-slate-900 p-2 rounded-lg border border-slate-800 text-slate-200 gap-3"><span class="min-w-0 flex-1"><span class="block font-semibold">${item.name}</span>${item.sku ? `<span class="block text-[10px] text-slate-400 mt-0.5">SKU: ${item.sku}</span>` : ''}<span class="inline-flex items-center gap-2 mt-2"><span class="text-[10px] text-slate-400">Qty</span><button type="button" onclick="changeOrderCartQuantity(${index},-1)" class="w-7 h-7 rounded bg-slate-700 hover:bg-slate-600 font-bold" aria-label="Decrease quantity">−</button><input type="number" min="1" step="1" value="${Math.max(1,Math.floor(Number(item.qty)||1))}" onchange="setOrderCartQuantity(${index},this.value)" class="w-14 text-center bg-slate-950 border border-slate-700 rounded px-1 py-1 text-white" aria-label="Product quantity"><button type="button" onclick="changeOrderCartQuantity(${index},1)" class="w-7 h-7 rounded bg-slate-700 hover:bg-slate-600 font-bold" aria-label="Increase quantity">+</button></span></span><span class="font-bold whitespace-nowrap">MVR ${lineTotal.toFixed(2)}</span><button type="button" onclick="removeOrderCartItem(${index})" aria-label="Remove ${String(item.name || 'product').replace(/&/g, '&amp;').replace(/"/g, '&quot;')} from cart" title="Remove product" class="shrink-0 px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 font-semibold"><i class="fa-solid fa-trash-can"></i><span class="ml-1">Remove</span></button></div>`;
+                }).join('');
+            }
+            document.getElementById('order-grand-total').textContent = `MVR ${total.toFixed(2)}`;
+        }
+
+        function editOrder(id) {
+            const order = orders.find(o => String(o.id) === String(id));
+            if (!order) { toast('Order not found'); return; }
+            editingOrderId = order.id;
+            orderCart = (order.items || []).map(item => ({ ...item }));
+            document.getElementById('order-form').reset();
+            refreshOrderProductOptions();
+            document.getElementById('order-customer-name').value = order.customerName || '';
+            document.getElementById('order-ig').value = order.igHandle || order.customer || '';
+            document.getElementById('order-phone').value = order.phone || '';
+            document.getElementById('order-delivery-type').value = order.deliveryType || 'Address';
+            document.getElementById('order-address').value = order.address || '';
+            document.getElementById('order-boat-ferry-details').value = order.boatFerryDetails || '';
+            document.getElementById('order-status').value = order.status || 'Pending';
+            document.getElementById('order-payment').value = order.payment || 'BML Transfer';
+            document.getElementById('order-payment-currency').value=order.paymentCurrency||'MVR';
+            document.getElementById('order-payment-amount').value=order.paymentAmount??'';
+            toggleOrderDeliveryFields();
+            renderOrderCart();
+            const title = document.querySelector('#order-modal h3');
+            if (title) title.textContent = 'Edit Order ' + getOrderNumber(order);
+            const submit = document.querySelector('#order-form button[type="submit"]');
+            if (submit) submit.textContent = 'Save Changes';
+            document.getElementById('order-modal').classList.remove('hidden');
+        }
+
+        function saveOrder(e) {
+            e.preventDefault();
+            if (!orderCart.length) { toast("Add at least one product to the order!"); return; }
+            if((document.getElementById('order-payment-currency')?.value||'MVR')==='USD'&&!(Number(document.getElementById('order-payment-amount')?.value)>0)){toast('Enter the USD amount actually received.');return;}
+            const deliveryType = document.getElementById('order-delivery-type').value;
+            const updatedFields = {
+                customerName: document.getElementById('order-customer-name').value.trim(),
+                igHandle: document.getElementById('order-ig').value.trim(),
+                phone: document.getElementById('order-phone').value.trim(),
+                deliveryType,
+                address: deliveryType === 'Address' ? document.getElementById('order-address').value.trim() : '',
+                boatFerryDetails: deliveryType === 'Boat/Ferry' ? document.getElementById('order-boat-ferry-details').value.trim() : '',
+                items: orderCart.map(item => ({ ...item, cost: Number(item.cost ?? products.find(p => String(p.id) === String(item.productId))?.cost ?? 0) })),
+                total: orderCart.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.qty || 0), 0),
+                status: document.getElementById('order-status').value,
+                payment: document.getElementById('order-payment').value,
+                paymentCurrency: document.getElementById('order-payment-currency')?.value || 'MVR',
+                paymentAmount: (document.getElementById('order-payment-currency')?.value||'MVR')==='USD'?Number(document.getElementById('order-payment-amount')?.value||0):Number(document.getElementById('order-payment-amount')?.value||orderCart.reduce((sum,item)=>sum+Number(item.price||0)*Number(item.qty||0),0))
+            };
+            if (editingOrderId) {
+                const index = orders.findIndex(o => String(o.id) === String(editingOrderId));
+                if (index < 0) { toast('This order could not be found.'); return; }
+                const previous = orders[index];
+                const wasSold = previous.status === 'Sold';
+                const willBeSold = updatedFields.status === 'Sold';
+                if (wasSold && !applyOrderStock(previous, 1)) return;
+                if (willBeSold && !applyOrderStock({ ...previous, items: updatedFields.items }, -1)) {
+                    if (wasSold) applyOrderStock(previous, -1);
+                    return;
+                }
+                orders[index] = { ...previous, ...updatedFields };recordSoldOrder(orders[index],willBeSold);
+                closeOrderModal();
+                refreshAll();
+                toast('Order updated successfully' + (wasSold !== willBeSold ? (willBeSold ? ' and stock deducted' : ' and stock restored') : ''));
+                return;
+            }
+            const nextOrderNumber = getNextOrderNumber();
+            if (!nextOrderNumber) { toast('Order number limit reached (ORD-9999).'); return; }
+            const newOrder = {
+                id: `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+                orderNumber: nextOrderNumber,
+                date: new Date().toISOString().split('T')[0],
+                ...updatedFields
+            };
+            if (newOrder.status === 'Sold' && !applyOrderStock(newOrder, -1)) return;
+            if(newOrder.status==='Sold')recordSoldOrder(newOrder,true);
+            orders.unshift(newOrder);
+            closeOrderModal();
+            refreshAll();
+            confetti({ particleCount: 40, spread: 60, origin: { y: 0.7 } });
+            toast("Order successfully logged!");
+        }
+
+
+        function openAddProductModal() {
+            document.getElementById('product-form').reset();
+            document.getElementById('prod-id').value = '';
+            document.getElementById('prod-barcode').value = '';
+            document.getElementById('prod-image').value = '';
+            document.getElementById('prod-image-file').value = '';
+            document.getElementById('prod-image-upload-status').textContent = 'Upload JPG, PNG or WebP. Images are resized before saving.';
+            document.getElementById('barcode-lookup-status').textContent = 'Scan a product barcode or enter it manually to look up its details and photo.';
+            document.getElementById('prod-image-preview-wrap').classList.add('hidden');
+            document.getElementById('product-modal-title').textContent = 'Add Product';
+            document.getElementById('product-modal').classList.remove('hidden');
+        }
+
+        function editProduct(id) {
+            const p = products.find(item => String(item.id) === String(id));
+            if (!p) return;
+            document.getElementById('product-form').reset();
+            document.getElementById('prod-id').value = p.id;
+            document.getElementById('prod-sku').value = p.sku || '';
+            document.getElementById('prod-name').value = p.name || '';
+            document.getElementById('prod-barcode').value = p.barcode || '';
+            document.getElementById('prod-image').value = p.image || '';
+            document.getElementById('prod-image-file').value = '';
+            document.getElementById('prod-image-upload-status').textContent = p.image ? 'Current product photo loaded. Upload another image to replace it.' : 'Upload JPG, PNG or WebP. Images are resized before saving.';
+            updateProductImagePreview();
+            document.getElementById('prod-category').value = ({ 'Baby Care': 'Baby', 'Skincare': 'Adults', 'Gift Sets': 'Adults' }[p.category] || p.category || 'Adults');
+            document.getElementById('prod-stock').value = Number(p.stock || 0);
+            document.getElementById('prod-cost').value = Number(p.cost || 0);
+            document.getElementById('prod-price').value = Number(p.price || 0);
+            document.getElementById('product-modal-title').textContent = 'Edit Product';
+            document.getElementById('product-modal').classList.remove('hidden');
+        }
+
+
+        let barcodeStream = null;
+        let barcodeScanActive = false;
+        let barcodeDetector = null;
+        let barcodeReaderControls = null;
+        let zxingLoadPromise = null;
+
+        function loadZXingBrowser() {
+            if (window.ZXingBrowser) return Promise.resolve(window.ZXingBrowser);
+            if (zxingLoadPromise) return zxingLoadPromise;
+            zxingLoadPromise = new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://unpkg.com/@zxing/browser@0.1.5/umd/index.min.js';
+                script.onload = () => window.ZXingBrowser ? resolve(window.ZXingBrowser) : reject(new Error('Barcode reader library did not load'));
+                script.onerror = () => reject(new Error('Could not load barcode reader library'));
+                document.head.appendChild(script);
+            });
+            return zxingLoadPromise;
+        }
+
+        function clearProductImage() {
+            document.getElementById('prod-image').value = '';
+            document.getElementById('prod-image-file').value = '';
+            document.getElementById('prod-image-upload-status').textContent = 'No product photo selected.';
+            document.getElementById('prod-image-preview-wrap').classList.add('hidden');
+            document.getElementById('prod-image-preview').removeAttribute('src');
+        }
+
+        async function handleProductImageUpload(file) {
+            const status = document.getElementById('prod-image-upload-status');
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                status.textContent = 'Please choose an image file.';
+                return;
+            }
+            if (file.size > 12 * 1024 * 1024) {
+                status.textContent = 'Image is too large. Please choose a file under 12 MB.';
+                return;
+            }
+            status.textContent = 'Preparing product photo…';
+            try {
+                const dataUrl = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = () => reject(new Error('Could not read this image.'));
+                    reader.readAsDataURL(file);
+                });
+                const image = await new Promise((resolve, reject) => {
+                    const img = new Image();
+                    img.onload = () => resolve(img);
+                    img.onerror = () => reject(new Error('This image could not be opened.'));
+                    img.src = dataUrl;
+                });
+                const maxSide = 640;
+                const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                const context = canvas.getContext('2d');
+                if (!context) throw new Error('Image processing is not supported on this device.');
+                context.fillStyle = '#ffffff';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                const compressed = canvas.toDataURL('image/jpeg', 0.78);
+                document.getElementById('prod-image').value = compressed;
+                updateProductImagePreview();
+                document.getElementById('prod-image-preview-label').textContent = 'Uploaded photo ready';
+                status.textContent = 'Photo uploaded and optimized. Save the product to keep it.';
+            } catch (error) {
+                status.textContent = error.message || 'Could not process this photo. Try another image.';
+            }
+        }
+
+        function updateProductImagePreview() {
+            const url = document.getElementById('prod-image').value.trim();
+            const wrap = document.getElementById('prod-image-preview-wrap');
+            const img = document.getElementById('prod-image-preview');
+            if (url && (/^https?:\/\//i.test(url) || /^data:image\//i.test(url))) {
+                img.src = url;
+                img.onerror = () => wrap.classList.add('hidden');
+                img.onload = () => wrap.classList.remove('hidden');
+            } else {
+                img.removeAttribute('src');
+                wrap.classList.add('hidden');
+            }
+        }
+
+        document.getElementById('prod-image-file')?.addEventListener('change', event => {
+            handleProductImageUpload(event.target.files?.[0]);
+        });
+        document.getElementById('prod-image')?.addEventListener('input', () => {
+            updateProductImagePreview();
+            const label = document.getElementById('prod-image-preview-label');
+            if (label) label.textContent = 'Product photo ready';
+        });
+
+        async function lookupProductBarcode() {
+            const code = document.getElementById('prod-barcode').value.trim();
+            const status = document.getElementById('barcode-lookup-status');
+            if (!/^\d{8,14}$/.test(code)) { status.textContent = 'Enter a valid 8–14 digit barcode.'; return; }
+            status.textContent = 'Looking up product details and photo…';
+            const sources = [
+                { name: 'Open Beauty Facts', url: `https://world.openbeautyfacts.org/api/v2/product/${encodeURIComponent(code)}.json` },
+                { name: 'Open Food Facts', url: `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json` }
+            ];
+            for (const source of sources) {
+                try {
+                    const response = await fetch(source.url, { headers: { Accept: 'application/json' } });
+                    if (!response.ok) continue;
+                    const data = await response.json();
+                    const item = data.product;
+                    if (data.status !== 1 || !item) continue;
+                    const name = item.product_name || item.product_name_en || item.generic_name || '';
+                    const photo = item.image_front_url || item.image_url || item.image_front_small_url || '';
+                    if (name) document.getElementById('prod-name').value = name;
+                    if (photo) {
+                        document.getElementById('prod-image').value = photo;
+                        updateProductImagePreview();
+                    }
+                    const categoryText = [item.categories, item.product_name, item.brands].filter(Boolean).join(' ').toLowerCase();
+                    if (/baby|infant|newborn|diaper|nappy/.test(categoryText)) document.getElementById('prod-category').value = 'Baby Care';
+                    else if (/gift|set/.test(categoryText)) document.getElementById('prod-category').value = 'Gift Sets';
+                    else document.getElementById('prod-category').value = 'Skincare';
+                    status.textContent = name ? `Found in ${source.name}.${photo ? ' Product photo added automatically.' : ' No photo is available; you can add one manually.'} Check details and enter your own stock, cost and selling price.` : `Barcode found in ${source.name}, but no product name was listed.`;
+                    return;
+                } catch (error) { /* Try the next public product database. */ }
+            }
+            status.textContent = 'No matching product found in the product databases. You can still enter the details manually; the barcode is saved.';
+        }
+
+        async function startBarcodeScanner() {
+            const status = document.getElementById('barcode-lookup-status');
+            const video = document.getElementById('barcode-video');
+            if (!navigator.mediaDevices?.getUserMedia) {
+                status.textContent = 'Camera access is unavailable. Open Styve over HTTPS in a supported browser, or enter the barcode manually.';
+                return;
+            }
+            stopBarcodeScanner();
+            document.getElementById('barcode-scanner-panel').classList.remove('hidden');
+            barcodeScanActive = true;
+            status.textContent = 'Requesting camera permission… Allow access when your browser asks, then point the camera at the product barcode.';
+            try {
+                if ('BarcodeDetector' in window) {
+                    try {
+                        barcodeDetector = new BarcodeDetector({ formats: ['ean_13','ean_8','upc_a','upc_e','code_128'] });
+                        barcodeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+                        video.srcObject = barcodeStream;
+                        await video.play();
+                        status.textContent = 'Camera ready. Hold the barcode steady inside the camera view.';
+                        const scan = async () => {
+                            if (!barcodeScanActive) return;
+                            if (video.readyState >= 2) {
+                                try {
+                                    const codes = await barcodeDetector.detect(video);
+                                    if (codes.length && codes[0].rawValue) {
+                                        document.getElementById('prod-barcode').value = codes[0].rawValue;
+                                        stopBarcodeScanner();
+                                        status.textContent = 'Barcode captured. Searching product databases…';
+                                        await lookupProductBarcode();
+                                        return;
+                                    }
+                                } catch (error) {}
+                            }
+                            if (barcodeScanActive) requestAnimationFrame(scan);
+                        };
+                        requestAnimationFrame(scan);
+                        return;
+                    } catch (detectorError) {
+                        stopBarcodeScanner();
+                        barcodeScanActive = true;
+                        document.getElementById('barcode-scanner-panel').classList.remove('hidden');
+                    }
+                }
+                status.textContent = 'Loading compatible barcode scanner…';
+                const ZX = await loadZXingBrowser();
+                if (!barcodeScanActive) return;
+                const reader = new ZX.BrowserMultiFormatReader();
+                barcodeReaderControls = await reader.decodeFromVideoDevice(undefined, video, async result => {
+                    if (!result || !barcodeScanActive) return;
+                    const code = result.getText();
+                    if (!code) return;
+                    document.getElementById('prod-barcode').value = code;
+                    stopBarcodeScanner();
+                    status.textContent = 'Barcode captured. Searching product databases…';
+                    await lookupProductBarcode();
+                });
+                status.textContent = 'Camera ready. Hold the barcode steady inside the camera view.';
+            } catch (error) {
+                stopBarcodeScanner();
+                const denied = error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError';
+                status.textContent = denied
+                    ? 'Camera permission was denied. Allow camera access in your browser/site settings, then tap Scan again.'
+                    : 'Could not start the camera or barcode reader. Check camera access and try again, or enter the barcode manually.';
+            }
+        }
+
+        function stopBarcodeScanner() {
+            barcodeScanActive = false;
+            if (barcodeReaderControls) {
+                try { barcodeReaderControls.stop(); } catch (error) {}
+                barcodeReaderControls = null;
+            }
+            if (barcodeStream) barcodeStream.getTracks().forEach(track => track.stop());
+            barcodeStream = null;
+            const video = document.getElementById('barcode-video');
+            if (video) { video.pause(); video.srcObject = null; }
+            const panel = document.getElementById('barcode-scanner-panel');
+            if (panel) panel.classList.add('hidden');
+        }
+
+        function closeProductModal() { stopBarcodeScanner(); document.getElementById('product-modal').classList.add('hidden'); }
+
+        function saveProduct(e) {
+            e.preventDefault();
+            const existingId = document.getElementById('prod-id').value;
+            const p = {
+                id: existingId ? (products.find(item => String(item.id) === String(existingId))?.id ?? Number(existingId)) : Date.now(),
+                sku: document.getElementById('prod-sku').value.trim(),
+                name: document.getElementById('prod-name').value.trim(),
+                category: document.getElementById('prod-category').value,
+                barcode: document.getElementById('prod-barcode').value.trim(),
+                image: document.getElementById('prod-image').value.trim(),
+                stock: Math.max(0, parseInt(document.getElementById('prod-stock').value, 10) || 0),
+                cost: parseFloat(document.getElementById('prod-cost').value),
+                price: parseFloat(document.getElementById('prod-price').value)
+            };
+            if (existingId) {
+                const index = products.findIndex(item => String(item.id) === String(existingId));
+                if (index < 0) { toast('Product could not be found'); return; }
+                products[index] = { ...products[index], ...p };
+            } else {
+                products.push(p);
+            }
+            closeProductModal();
+            refreshAll();
+            toast(existingId ? 'Product updated successfully!' : 'Product saved successfully!');
+        }
+
+        function deleteProduct(id) {
+            const idx = products.findIndex(p => p.id === id);
+            if (idx < 0) return;
+            const [removed] = products.splice(idx, 1);
+            refreshAll();
+            toast(`Deleted "${removed.name}"`, () => { products.splice(idx, 0, removed); refreshAll(); });
+        }
+
+        function deleteOrder(id) {
+            const idx = orders.findIndex(o => o.id === id);
+            if (idx < 0) return;
+            const [removed] = orders.splice(idx, 1);
+            if (removed.status === 'Sold') {applyOrderStock(removed, 1);recordSoldOrder(removed,false);}
+            refreshAll();
+            toast(`Deleted order ${getOrderNumber(removed)}`, () => {
+                if (removed.status === 'Sold' && !applyOrderStock(removed, -1)) {
+                    toast('Cannot undo: insufficient stock to restore this sold order');
+                    return;
+                }
+                orders.splice(idx, 0, removed);
+                if(removed.status==='Sold')recordSoldOrder(removed,true);
+                refreshAll();
+            });
+        }
+
+        const liveChartInstances = {};
+        function renderLiveCharts(salesCanvasId, productsCanvasId, key) {
+            const chartAvailable = typeof Chart !== 'undefined';
+            const salesCanvas = document.getElementById(salesCanvasId);
+            const productsCanvas = document.getElementById(productsCanvasId);
+            if (!salesCanvas) return;
+            if (liveChartInstances[key]) liveChartInstances[key].forEach(chart => chart.destroy());
+            const now = new Date();
+            const monthKeys = [];
+            for (let offset = 5; offset >= 0; offset--) {
+                const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+                monthKeys.push({key: `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`, label: d.toLocaleString('en', {month:'short'})});
+            }
+            const revenueByMonth = monthKeys.map(m => orders.filter(o => o.status !== 'Cancelled' && String(o.date || '').slice(0,7) === m.key).reduce((sum,o) => sum + Number(o.total || 0), 0));
+            const sold = {};
+            orders.filter(o => o.status !== 'Cancelled').forEach(o => (o.items || []).forEach(item => {
+                const key = item.productId || item.name;
+                if (!sold[key]) sold[key] = {name:item.name, qty:0};
+                sold[key].qty += Number(item.qty || 0);
+            }));
+            const top = Object.values(sold).sort((a,b)=>b.qty-a.qty).slice(0,5);
+            if (!chartAvailable) {
+                const esc = value => String(value).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+                const salesWrap = salesCanvas.parentElement;
+                const maxRevenue = Math.max(1, ...revenueByMonth);
+                const points = revenueByMonth.map((v,i) => ({x:36 + i* (528/5), y:164 - (v/maxRevenue)*125, value:v}));
+                const polyline = points.map(p => `${p.x},${p.y}`).join(' ');
+                salesWrap.innerHTML = `<svg viewBox="0 0 600 210" role="img" aria-label="Revenue chart" style="width:100%;height:100%;overflow:visible"><line x1="30" y1="165" x2="570" y2="165" stroke="#cbd5e1"/><line x1="30" y1="35" x2="30" y2="165" stroke="#cbd5e1"/><polyline points="${polyline}" fill="none" stroke="#db2777" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${points.map((p,i)=>`<circle cx="${p.x}" cy="${p.y}" r="4" fill="#db2777"/><text x="${p.x}" y="190" text-anchor="middle" font-size="11" fill="#64748b">${monthKeys[i].label}</text>`).join('')}<text x="36" y="22" font-size="11" fill="#64748b">MVR ${Math.max(...revenueByMonth).toFixed(0)}</text></svg>`;
+                if (productsCanvas) {
+                    const productsWrap = productsCanvas.parentElement;
+                    const maxQty = Math.max(1, ...top.map(p=>p.qty));
+                    productsWrap.innerHTML = top.length ? top.map(p=>`<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;font-size:12px;color:#475569;gap:8px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</span><b>${p.qty}</b></div><div style="height:8px;background:#f1f5f9;border-radius:8px;margin-top:4px"><div style="height:8px;width:${Math.max(3,p.qty/maxQty*100)}%;background:#db2777;border-radius:8px"></div></div></div>`).join('') : '<p style="font-size:12px;color:#94a3b8">No product sales recorded yet.</p>';
+                }
+                return;
+            }
+            const baseOptions = {responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}};
+            const salesChart = new Chart(salesCanvas.getContext('2d'), {type:'line', data:{labels:monthKeys.map(m=>m.label), datasets:[{label:'Revenue (MVR)',data:revenueByMonth,borderColor:'#db2777',backgroundColor:'rgba(219,39,119,.10)',fill:true,tension:.35,pointRadius:3}]}, options:{...baseOptions, scales:{y:{beginAtZero:true,ticks:{callback:value=>'MVR '+value}}}}});
+            const charts = [salesChart];
+            if (productsCanvas) {
+                const productsChart = new Chart(productsCanvas.getContext('2d'), {type:'bar', data:{labels:top.map(p=>p.name),datasets:[{label:'Units sold',data:top.map(p=>p.qty),backgroundColor:'#db2777',borderRadius:6}]}, options:{...baseOptions,indexAxis:'y',scales:{x:{beginAtZero:true,ticks:{precision:0}}}}});
+                charts.push(productsChart);
+            }
+            liveChartInstances[key] = charts;
+        }
+        function selectedBusinessMonth() {
+            const input=document.getElementById('business-month');
+            if(!input)return new Date().toISOString().slice(0,7);
+            const now=new Date(),currentMonth=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+            const selected=input.value||currentMonth;
+            const dates=[...orders.map(o=>o.date),...expenses.map(e=>e.date),...historicalMonthly.map(r=>r.month)].filter(Boolean).map(d=>String(d).slice(0,7)).filter(m=>/^\\d{4}-\\d{2}$/.test(m));
+            const earliest=dates.length?dates.reduce((a,b)=>a<b?a:b):currentMonth;
+            const options=[];
+            for(let d=new Date(now.getFullYear(),now.getMonth(),1);;d.setMonth(d.getMonth()-1)){
+                const value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+                options.push({value,label:d.toLocaleDateString('en-US',{month:'long',year:'numeric'})});
+                if(options.length>=12&&value<=earliest)break;
+            }
+            input.innerHTML=options.map(item=>'<option value="'+item.value+'">'+item.label+'</option>').join('');
+            input.value=options.some(item=>item.value===selected)?selected:currentMonth;
+            return input.value;
+        }
+        function historicalMonth(month) { return historicalMonthly.find(record=>record.month===month) || null; }
+        function historicalExpenseTotal(record) { return ['shipping','transport','others'].reduce((sum,key)=>sum+Number(record?.[key]||0),0); }
+        function monthOrders(month) { return orders.filter(o=>o.status!=='Cancelled'&&String(o.date||'').slice(0,7)===month); }
+        function renderHistoricalRecords() {
+            const container=document.getElementById('historical-month-list'); if(!container)return;
+            const months=Array.from({length:10},(_,index)=>'2026-'+String(index+1).padStart(2,'0'));
+            const labels=months.map(month=>({month,label:new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'})}));
+            const rows=labels.map(({month,label})=>{
+                const record=historicalMonth(month)||{};
+                const sales=Number(record.sales||0),shipping=Number(record.shipping||0),transport=Number(record.transport||0),others=Number(record.others||0);
+                return {label,sales,shipping,transport,others,expenses:shipping+transport+others,balance:sales-shipping-transport-others};
+            });
+            const money=value=>'MVR '+Number(value||0).toFixed(2);
+            const totals=rows.reduce((a,r)=>({sales:a.sales+r.sales,shipping:a.shipping+r.shipping,transport:a.transport+r.transport,others:a.others+r.others,expenses:a.expenses+r.expenses,balance:a.balance+r.balance}),{sales:0,shipping:0,transport:0,others:0,expenses:0,balance:0});
+            container.className='overflow-x-auto rounded-2xl border border-slate-800';
+            container.innerHTML=`<table class="w-full min-w-[850px] text-left text-xs">
+                <thead class="bg-slate-800 text-slate-300"><tr>
+                    <th class="px-4 py-3">Month</th><th class="px-4 py-3 text-right">Sales Revenue</th><th class="px-4 py-3 text-right">Shipping</th><th class="px-4 py-3 text-right">Transport</th><th class="px-4 py-3 text-right">Others</th><th class="px-4 py-3 text-right">Total Expenses</th><th class="px-4 py-3 text-right">Net Balance</th>
+                </tr></thead>
+                <tbody>${rows.map(r=>`<tr class="border-t border-slate-800 text-slate-200"><td class="px-4 py-3 font-semibold">${r.label}</td><td class="px-4 py-3 text-right">${money(r.sales)}</td><td class="px-4 py-3 text-right">${money(r.shipping)}</td><td class="px-4 py-3 text-right">${money(r.transport)}</td><td class="px-4 py-3 text-right">${money(r.others)}</td><td class="px-4 py-3 text-right text-amber-300">${money(r.expenses)}</td><td class="px-4 py-3 text-right font-bold ${r.balance<0?'text-rose-400':'text-emerald-400'}">${money(r.balance)}</td></tr>`).join('')}</tbody>
+                <tfoot class="bg-slate-800/80 font-bold text-white"><tr><td class="px-4 py-3">Total</td><td class="px-4 py-3 text-right">${money(totals.sales)}</td><td class="px-4 py-3 text-right">${money(totals.shipping)}</td><td class="px-4 py-3 text-right">${money(totals.transport)}</td><td class="px-4 py-3 text-right">${money(totals.others)}</td><td class="px-4 py-3 text-right text-amber-300">${money(totals.expenses)}</td><td class="px-4 py-3 text-right ${totals.balance<0?'text-rose-400':'text-emerald-400'}">${money(totals.balance)}</td></tr></tfoot>
+            </table>`;
+        }
+
+        function renderMonthlySalesExpenses() {
+            const body=document.getElementById('monthly-sales-expenses-body');
+            if(!body)return;
+            const year=new Date().getFullYear(),currentMonth=new Date().getMonth();
+            let totalSales=0,totalExpenses=0;
+            const rows=[];
+            for(let index=0;index<=currentMonth;index++){
+                const key=year+'-'+String(index+1).padStart(2,'0');
+                const historical=historicalMonth(key);
+                const monthLabel=new Date(year,index,1).toLocaleDateString('en-US',{month:'long'});
+                const sold=orders.filter(order=>order.status==='Sold'&&String(order.date||'').slice(0,7)===key);
+                const monthExpenses=expenses.filter(expense=>String(expense.date||'').slice(0,7)===key);
+                const sales=historical?Number(historical.sales||0):sold.reduce((sum,order)=>sum+Number(order.total||0),0);
+                const expenseTotal=historical?historicalExpenseTotal(historical):monthExpenses.reduce((sum,expense)=>sum+Number(expense.amount||0),0);
+                const balance=sales-expenseTotal;
+                totalSales+=sales;totalExpenses+=expenseTotal;
+                rows.push({monthLabel,sales,expenseTotal,balance,historical:!!historical});
+            }
+            const money=value=>'MVR '+Number(value||0).toFixed(2);
+            body.innerHTML=rows.map(row=>'<tr class="border-b border-slate-800/70"><td class="py-3 pr-3 font-semibold text-white">'+row.monthLabel+(row.historical?' <span class="text-[9px] text-amber-500">Historical</span>':'')+'</td><td class="py-3 px-3 text-right text-slate-700 whitespace-nowrap">'+money(row.sales)+'</td><td class="py-3 px-3 text-right text-amber-600 whitespace-nowrap">'+money(row.expenseTotal)+'</td><td class="py-3 pl-3 text-right font-bold whitespace-nowrap '+(row.balance<0?'text-rose-500':'text-emerald-600')+'">'+money(row.balance)+'</td></tr>').join('');
+            const footer=document.getElementById('monthly-sales-expenses-footer');
+            if(footer)footer.innerHTML='<tr class="font-extrabold border-t-2 border-slate-700"><td class="pt-3 pr-3 text-white">Total</td><td class="pt-3 px-3 text-right text-slate-800 whitespace-nowrap">'+money(totalSales)+'</td><td class="pt-3 px-3 text-right text-amber-600 whitespace-nowrap">'+money(totalExpenses)+'</td><td class="pt-3 pl-3 text-right whitespace-nowrap '+(totalSales-totalExpenses<0?'text-rose-500':'text-emerald-600')+'">'+money(totalSales-totalExpenses)+'</td></tr>';
+            const summary=document.getElementById('monthly-sales-expenses-total');
+            if(summary)summary.textContent='Year to date · '+rows.length+' months';
+        }
+
+        function renderCumulativeProfitTrend() {
+            const chart=document.getElementById('cumulative-profit-chart');
+            if(!chart)return;
+            const now=new Date(),year=now.getFullYear(),lastMonth=now.getMonth();
+            const priorAmount=Number(previousYearProfit?.amount||0);
+            const priorYear=Number(previousYearProfit?.year||year-1);
+            const points=[{label:String(priorYear),short:'Opening',value:priorAmount,monthly:priorAmount}];
+            let running=priorAmount;
+            for(let monthIndex=0;monthIndex<=lastMonth;monthIndex++){
+                const month=String(year)+'-'+String(monthIndex+1).padStart(2,'0');
+                const historical=historicalMonth(month);
+                let monthlyProfit=0,kind='calculated';
+                if(historical){
+                    monthlyProfit=Number(historical.sales||0)-historicalExpenseTotal(historical);
+                    kind='provisional';
+                }else{
+                    const sold=orders.filter(order=>order.status==='Sold'&&String(order.date||'').slice(0,7)===month);
+                    const monthExpenses=expenses.filter(expense=>String(expense.date||'').slice(0,7)===month);
+                    monthlyProfit=sold.reduce((sum,order)=>sum+orderGrossProfit(order),0)-monthExpenses.reduce((sum,expense)=>sum+Number(expense.amount||0),0);
+                }
+                running+=monthlyProfit;
+                points.push({label:new Date(year,monthIndex,1).toLocaleDateString('en-US',{month:'short'}),short:new Date(year,monthIndex,1).toLocaleDateString('en-US',{month:'short'}),value:running,monthly:monthlyProfit,kind});
+            }
+            const totalEl=document.getElementById('cumulative-profit-total');
+            const changeEl=document.getElementById('cumulative-profit-change');
+            const periodEl=document.getElementById('cumulative-profit-period');
+            const noteEl=document.getElementById('cumulative-profit-note');
+            const money=value=>'MVR '+Number(value||0).toFixed(2);
+            if(totalEl){totalEl.textContent=money(running);totalEl.className='text-2xl font-extrabold '+(running<0?'text-rose-500':'text-emerald-500');}
+            const mvrCashEl=document.getElementById('mvr-cash-balance');if(mvrCashEl){mvrCashEl.textContent=money(running);mvrCashEl.className='text-2xl font-extrabold '+(running<0?'text-rose-700':'text-sky-800');}
+            const latest=points[points.length-1];
+            if(changeEl){const delta=latest.monthly;changeEl.textContent=(delta>=0?'▲ ':'▼ ')+money(Math.abs(delta))+' this month';changeEl.className='text-xs mt-1 '+(delta<0?'text-rose-500':'text-emerald-500');}
+            if(periodEl)periodEl.textContent=priorYear+' profit + '+year+' monthly results through '+new Date(year,lastMonth,1).toLocaleDateString('en-US',{month:'long'});
+            if(noteEl)noteEl.textContent='January–October 2026 uses the historical sales minus expenses figures entered. Product costs were not recorded for those months, so that portion is provisional. From November onward, monthly profit uses sold-order product profit minus recorded expenses.';
+            const width=800,height=230,pad={left:58,right:18,top:18,bottom:38};
+            const values=points.map(point=>point.value);
+            let min=Math.min(0,...values),max=Math.max(0,...values);
+            if(max===min){max+=1;min-=1;}
+            const span=max-min||1;
+            const x=index=>pad.left+(points.length===1?0:index*(width-pad.left-pad.right)/(points.length-1));
+            const y=value=>pad.top+(max-value)/span*(height-pad.top-pad.bottom);
+            const coords=points.map((point,index)=>x(index)+','+y(point.value)).join(' ');
+            const zeroY=y(0);
+            const circles=points.map((point,index)=>'<circle cx="'+x(index)+'" cy="'+y(point.value)+'" r="4" fill="#db2777"><title>'+point.label+': '+money(point.value)+'</title></circle>').join('');
+            const labels=points.map((point,index)=>'<text x="'+x(index)+'" y="'+(height-12)+'" text-anchor="middle" font-size="11" fill="#64748b">'+point.short+'</text>').join('');
+            const startLabel='<text x="'+x(0)+'" y="'+(height-12)+'" text-anchor="middle" font-size="10" fill="#64748b">2025</text>';
+            chart.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Cumulative profit trend from previous year through current month" style="display:block;width:100%;height:auto;overflow:visible"><line x1="'+pad.left+'" y1="'+zeroY+'" x2="'+(width-pad.right)+'" y2="'+zeroY+'" stroke="#cbd5e1" stroke-dasharray="4 4"/><polyline points="'+coords+'" fill="none" stroke="#db2777" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+circles+labels+'</svg>';
+        }
+
+        function orderGrossProfit(order) {
+            return (order.items||[]).reduce((sum,item)=>{const p=products.find(x=>x.id===item.productId);const cost=Number(item.cost??p?.cost??Number(item.price||0)*.5);return sum+(Number(item.price||0)-cost)*Number(item.qty||0);},0);
+        }
+        function escapeBusinessText(v) { return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+        function renderBusinessInsights() {
+            const month=selectedBusinessMonth(), sales=monthOrders(month), revenue=sales.reduce((a,o)=>a+Number(o.total||0),0), gross=sales.reduce((a,o)=>a+orderGrossProfit(o),0);
+            const historical=historicalMonth(month);
+            const monthExpenses=expenses.filter(e=>String(e.date||'').slice(0,7)===month), expenseTotal=historical?historicalExpenseTotal(historical):monthExpenses.reduce((a,e)=>a+Number(e.amount||0),0);
+            const displayedRevenue=historical?Number(historical.sales||0):revenue, displayedGross=historical?displayedRevenue:gross;
+            document.getElementById('biz-month-revenue').textContent='MVR '+displayedRevenue.toFixed(2);
+            document.getElementById('biz-gross-profit').textContent='MVR '+displayedGross.toFixed(2);
+            document.getElementById('biz-expenses').textContent='MVR '+expenseTotal.toFixed(2);
+            document.getElementById('biz-net-profit').textContent='MVR '+(displayedGross-expenseTotal).toFixed(2);
+            const months=[];for(let n=5;n>=0;n--){const d=new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1-n,1);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));}
+            const stats=months.map(m=>{const os=monthOrders(m),hist=historicalMonth(m),rev=hist?Number(hist.sales||0):os.reduce((a,o)=>a+Number(o.total||0),0),gp=hist?rev:os.reduce((a,o)=>a+orderGrossProfit(o),0),ex=hist?historicalExpenseTotal(hist):expenses.filter(e=>String(e.date||'').slice(0,7)===m).reduce((a,e)=>a+Number(e.amount||0),0);return {m,rev,cost:rev-gp,ex};});
+            const max=Math.max(1,...stats.flatMap(x=>[x.rev,x.cost,x.ex]));
+            document.getElementById('business-month-bars').innerHTML=stats.map(x=>`<div><div class="flex justify-between text-xs mb-1"><span class="text-slate-300">${new Date(Number(x.m.slice(0,4)),Number(x.m.slice(5,7))-1,1).toLocaleString('en',{month:'short',year:'numeric'})}</span><span class="text-slate-400">MVR ${x.rev.toFixed(0)}</span></div><div class="flex h-3 rounded-full overflow-hidden bg-slate-800"><span title="Revenue" style="width:${x.rev/max*100}%;background:#db2777"></span><span title="Product cost" style="width:${x.cost/max*100}%;background:#64748b"></span><span title="Expenses" style="width:${x.ex/max*100}%;background:#f59e0b"></span></div></div>`).join('');
+            document.getElementById('business-expense-list').innerHTML=monthExpenses.length?monthExpenses.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<div class="flex items-center justify-between gap-3 bg-slate-950 rounded-lg p-3"><div class="min-w-0"><p class="text-xs text-white font-semibold truncate">${escapeBusinessText(e.description)}</p><p class="text-[10px] text-slate-500">${escapeBusinessText(e.category)} · ${escapeBusinessText(e.date)}</p></div><div class="flex items-center gap-3"><b class="text-xs text-amber-400 whitespace-nowrap">MVR ${Number(e.amount).toFixed(2)}</b><button onclick="deleteExpense('${e.id}')" class="text-rose-400 text-xs">✕</button></div></div>`).join(''):'<p class="text-xs text-slate-500">No expenses recorded for this month.</p>';
+            const totals={};sales.forEach(o=>(o.items||[]).forEach(i=>{const k=i.productId||i.name;if(!totals[k])totals[k]={name:i.name,qty:0,rev:0,cost:0};const q=Number(i.qty||0),c=Number(i.cost??products.find(p=>p.id===i.productId)?.cost??Number(i.price||0)*.5);totals[k].qty+=q;totals[k].rev+=Number(i.price||0)*q;totals[k].cost+=c*q;}));
+            const ranked=Object.values(totals).sort((a,b)=>(b.rev-b.cost)-(a.rev-a.cost));
+            document.getElementById('business-product-profit').innerHTML=ranked.length?ranked.map(p=>`<div class="flex justify-between gap-3 border-b border-slate-800 pb-2"><div class="min-w-0"><p class="text-xs text-slate-200 truncate">${escapeBusinessText(p.name)}</p><p class="text-[10px] text-slate-500">${p.qty} sold · Revenue MVR ${p.rev.toFixed(2)}</p></div><b class="text-xs text-emerald-400 whitespace-nowrap">MVR ${(p.rev-p.cost).toFixed(2)}</b></div>`).join(''):'<p class="text-xs text-slate-500">Product profit will appear when orders are recorded.</p>';
+            const customers={};orders.filter(o=>o.status!=='Cancelled').forEach(o=>{const k=String(o.igHandle||'Unknown').toLowerCase();if(!customers[k])customers[k]={handle:o.igHandle||'Unknown',orders:0,items:0,spend:0};customers[k].orders++;customers[k].spend+=Number(o.total||0);customers[k].items+=(o.items||[]).reduce((a,i)=>a+Number(i.qty||0),0);});
+            document.getElementById('business-customer-history').innerHTML=Object.values(customers).sort((a,b)=>b.spend-a.spend).map(c=>`<tr class="border-b border-slate-800"><td class="py-3 pr-3 text-pink-300 font-semibold">${escapeBusinessText(c.handle)}</td><td class="py-3 pr-3 text-slate-300">${c.orders}</td><td class="py-3 pr-3 text-slate-300">${c.items}</td><td class="py-3 text-white font-bold">MVR ${c.spend.toFixed(2)}</td></tr>`).join('')||'<tr><td colspan="4" class="py-4 text-center text-slate-500">No customer purchases recorded yet.</td></tr>';
+        }
+        function saveExpense(e) {
+            e.preventDefault();const amount=Number(document.getElementById('expense-amount').value);if(!Number.isFinite(amount)||amount<=0){toast('Enter a valid expense amount');return;}
+            const eid='EXP-'+Date.now(),edate=document.getElementById('expense-date').value,ecurrency=document.getElementById('expense-currency')?.value||'MVR',edesc=document.getElementById('expense-description').value.trim();expenses.unshift({id:eid,description:edesc,category:document.getElementById('expense-category').value,amount,currency:ecurrency,date:edate});addLedger({id:eid,direction:'out',currency:ecurrency,amount,date:edate,description:'Expense · '+edesc,reference:eid});
+            saveState();document.getElementById('expense-form').reset();document.getElementById('expense-date').value=new Date().toISOString().slice(0,10);renderExpenses();renderUsdWallet();renderCashLedgerReport();renderBusinessInsights();renderCumulativeProfitTrend();renderMonthlySalesExpenses();toast('Expense saved and cash ledger updated');
+        }
+        function deleteExpense(id) { confirmDialog('Delete this expense record?',()=>{expenses=expenses.filter(e=>e.id!==id);removeLedger(id);saveState();renderExpenses();renderUsdWallet();renderCashLedgerReport();renderBusinessInsights();renderCumulativeProfitTrend();renderMonthlySalesExpenses();toast('Expense deleted and cash ledger updated');}); }
+        function renderExpenses() {
+            const formDate=document.getElementById('expense-date');
+            if(formDate&&!formDate.value)formDate.value=new Date().toISOString().slice(0,10);
+            const now=new Date(),monthKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+            const total=expenses.reduce((sum,e)=>sum+Number(e.amount||0),0);
+            const monthTotal=expenses.filter(e=>String(e.date||'').slice(0,7)===monthKey).reduce((sum,e)=>sum+Number(e.amount||0),0);
+            const all=document.getElementById('expenses-total-all'),month=document.getElementById('expenses-total-month'),count=document.getElementById('expenses-count');
+            if(all)all.textContent='MVR '+total.toFixed(2);
+            if(month)month.textContent='MVR '+monthTotal.toFixed(2);
+            if(count)count.textContent=String(expenses.length);
+            const query=(document.getElementById('expenses-search')?.value||'').trim().toLowerCase();
+            const filtered=expenses.filter(e=>(String(e.description||'')+' '+String(e.category||'')).toLowerCase().includes(query)).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+            const list=document.getElementById('expenses-history');
+            if(list)list.innerHTML=filtered.length?filtered.map(e=>`<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950 rounded-xl p-3 border border-slate-800"><div class="min-w-0"><p class="text-sm text-white font-semibold break-words">${escapeBusinessText(e.description)}</p><p class="text-xs text-slate-400 mt-1">${escapeBusinessText(e.category)} · ${escapeBusinessText(e.date)}</p></div><div class="flex items-center justify-between sm:justify-end gap-4"><b class="text-sm text-amber-400 whitespace-nowrap">MVR ${Number(e.amount||0).toFixed(2)}</b><button onclick="deleteExpense('${String(e.id).replace(/'/g,"&#39;")}')" class="text-rose-400 text-xs font-semibold px-3 py-2 rounded-lg hover:bg-rose-500/10">Delete</button></div></div>`).join(''):'<p class="text-sm text-slate-500 text-center py-6">No expenses recorded yet.</p>';
+        }
+        function downloadMonthlyReport() {
+            const month=selectedBusinessMonth(),os=monthOrders(month),revenue=os.reduce((a,o)=>a+Number(o.total||0),0),gross=os.reduce((a,o)=>a+orderGrossProfit(o),0),ex=expenses.filter(e=>String(e.date||'').slice(0,7)===month),expenseTotal=ex.reduce((a,e)=>a+Number(e.amount||0),0);
+            const rows=[['Styve Monthly Business Report',month],['Metric','MVR'],['Revenue',revenue.toFixed(2)],['Product gross profit',gross.toFixed(2)],['Operating expenses',expenseTotal.toFixed(2)],['Estimated net profit',(gross-expenseTotal).toFixed(2)],[],['Order ID','Date','Customer','Status','Revenue','Product gross profit']];
+            os.forEach(o=>rows.push([getOrderNumber(o),o.date,o.igHandle,o.status,Number(o.total||0).toFixed(2),orderGrossProfit(o).toFixed(2)]));rows.push([],['Expense date','Category','Description','Amount']);ex.forEach(e=>rows.push([e.date,e.category,e.description,Number(e.amount||0).toFixed(2)]));
+            const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='styve-report-'+month+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+        }
+        function renderProfitLoss() {
+            const monthInput=document.getElementById('profit-loss-month');
+            if(!monthInput)return;
+            const now=new Date(),currentMonth=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+            const selectedMonth=monthInput.value||currentMonth;
+            const dates=[...orders.map(o=>o.date),...expenses.map(e=>e.date)].filter(Boolean).map(d=>String(d).slice(0,7)).filter(m=>/^\\d{4}-\\d{2}$/.test(m));
+            const earliest=dates.length?dates.reduce((a,b)=>a<b?a:b):currentMonth;
+            const options=[];
+            for(let d=new Date(now.getFullYear(),now.getMonth(),1);;d.setMonth(d.getMonth()-1)){
+                const value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+                options.push({value,label:d.toLocaleDateString('en-US',{month:'long',year:'numeric'})});
+                if(options.length>=12&&value<=earliest)break;
+            }
+            monthInput.innerHTML=options.map(item=>'<option value="'+item.value+'">'+item.label+'</option>').join('');
+            monthInput.value=options.some(item=>item.value===selectedMonth)?selectedMonth:currentMonth;
+            const month=monthInput.value;
+            const soldOrders=orders.filter(o=>o.status==='Sold'&&String(o.date||'').slice(0,7)===month);
+            const historical=historicalMonth(month);
+            const monthExpenses=expenses.filter(e=>String(e.date||'').slice(0,7)===month);
+            const revenue=historical?Number(historical.sales||0):soldOrders.reduce((sum,o)=>sum+Number(o.total||0),0);
+            const cogs=historical?0:soldOrders.reduce((sum,o)=>(o.items||[]).reduce((itemSum,item)=>{
+                const product=products.find(p=>p.id===item.productId);
+                const unitCost=Number(item.cost??product?.cost??Number(item.price||0)*.5);
+                return itemSum+unitCost*Number(item.qty||0);
+            },sum),0);
+            const gross=revenue-cogs;
+            const expenseTotal=historical?historicalExpenseTotal(historical):monthExpenses.reduce((sum,e)=>sum+Number(e.amount||0),0);
+            const net=gross-expenseTotal;
+            const money=value=>'MVR '+Number(value||0).toFixed(2);
+            const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+            set('pl-revenue',money(revenue));set('pl-order-count',historical?'Historical monthly total · product costs not entered':soldOrders.length+' sold order'+(soldOrders.length===1?'':'s'));
+            set('pl-cogs',money(cogs));set('pl-gross',money(gross));set('pl-expenses',money(expenseTotal));set('pl-net',money(net));
+            set('pl-line-revenue',money(revenue));set('pl-line-cogs',money(cogs));set('pl-line-gross',money(gross));set('pl-line-expenses',money(expenseTotal));set('pl-line-net',money(net));
+            const netEl=document.getElementById('pl-net'),lineNet=document.getElementById('pl-line-net');
+            [netEl,lineNet].forEach(el=>{if(el)el.className=el.id==='pl-net'?'text-2xl font-extrabold mt-2 '+(net<0?'text-rose-500':'text-emerald-400'):'font-extrabold '+(net<0?'text-rose-400':'text-emerald-400');});
+            const categories=['Shipping','Transport','USD Purchase','Others'];
+            const categoryTotals=historical?[{category:'Shipping',total:Number(historical.shipping||0)},{category:'Transport',total:Number(historical.transport||0)},{category:'Others',total:Number(historical.others||0)}]:categories.map(category=>({category,total:monthExpenses.filter(e=>String(e.category||'').toLowerCase()===category.toLowerCase()).reduce((sum,e)=>sum+Number(e.amount||0),0)}));
+            const knownTotal=categoryTotals.reduce((sum,item)=>sum+item.total,0);
+            const otherTotal=monthExpenses.filter(e=>!categories.some(category=>String(e.category||'').toLowerCase()===category.toLowerCase())).reduce((sum,e)=>sum+Number(e.amount||0),0);
+            if(otherTotal>0)categoryTotals.push({category:'Other / legacy categories',total:otherTotal});
+            const categoryList=document.getElementById('pl-expense-categories');
+            if(categoryList)categoryList.innerHTML=(historical?categoryTotals.some(item=>item.total!==0):monthExpenses.length)?categoryTotals.filter(item=>item.total!==0).map(item=>'<div class="flex justify-between gap-3"><span class="text-slate-300">'+escapeBusinessText(item.category)+'</span><b class="text-amber-400">'+money(item.total)+'</b></div>').join(''):'<p class="text-xs text-slate-500">No expenses recorded for this month.</p>';
+        }
+        function renderAnalytics() {
+            if(!document.getElementById('business-month').value)document.getElementById('business-month').value=new Date().toISOString().slice(0,7);
+            if(!document.getElementById('expense-date').value)document.getElementById('expense-date').value=new Date().toISOString().slice(0,10);
+            renderBusinessInsights();
+        }
+
+        document.getElementById('open-mobile-menu')?.addEventListener('click', () => {
+            document.getElementById('sidebar').classList.remove('-translate-x-full');
+            document.getElementById('sidebar-backdrop').classList.remove('hidden');
+        });
+        document.getElementById('close-mobile-menu')?.addEventListener('click', () => {
+            document.getElementById('sidebar').classList.add('-translate-x-full');
+            document.getElementById('sidebar-backdrop').classList.add('hidden');
+        });
+        document.getElementById('sidebar-backdrop')?.addEventListener('click', () => {
+            document.getElementById('sidebar').classList.add('-translate-x-full');
+            document.getElementById('sidebar-backdrop').classList.add('hidden');
+        });
+
+        // Each installed PWA has its own device storage. Ask for the existing shared
+        // access code when this installation has not connected before.
+        document.addEventListener('DOMContentLoaded', async () => {
+            document.getElementById('cloud-auth-gate')?.classList.add('hidden');
+            refreshAll();
+            renderInbox();
+            const accessGate = document.getElementById('cloud-access-code-gate');
+            const accessForm = document.getElementById('cloud-access-code-form');
+            const accessInput = document.getElementById('cloud-access-code');
+            const accessStatus = document.getElementById('cloud-access-code-status');
+            accessForm?.addEventListener('submit', async event => {
+                event.preventDefault();
+                const enteredCode = accessInput?.value?.trim() || '';
+                if (!enteredCode) return;
+                const submit = document.getElementById('cloud-access-code-submit');
+                if (submit) { submit.disabled = true; submit.textContent = 'Connecting…'; }
+                if (accessStatus) { accessStatus.textContent = 'Verifying access code and loading your cloud data…'; accessStatus.className = 'text-xs text-slate-400'; }
+                try {
+                    await connectStyveCloud(enteredCode);
+                    if (accessInput) accessInput.value = '';
+                } catch (error) {
+                    console.error('Styve cloud connection failed:', error);
+                    if (accessStatus) { accessStatus.textContent = error?.message || 'Could not connect. Check the code and try again.'; accessStatus.className = 'text-xs text-rose-400'; }
+                    setCloudSyncIndicator(navigator.onLine ? 'offline' : 'offline');
+                } finally {
+                    if (submit) { submit.disabled = false; submit.textContent = 'Connect to Styve Cloud'; }
+                }
+            });
+            if (cloudToken && navigator.onLine) {
+                setCloudSyncIndicator('connecting');
+                try {
+                    await connectStyveCloud(cloudToken);
+                } catch (error) {
+                    console.error('Styve automatic cloud connection failed:', error);
+                    setCloudSyncIndicator('offline');
+                    if (accessStatus) { accessStatus.textContent = 'Saved access code could not connect: ' + (error?.message || 'Connection failed') + '. Enter your code again.'; accessStatus.className = 'text-xs text-rose-400'; }
+                    accessGate?.classList.remove('hidden');
+                }
+            } else {
+                setCloudSyncIndicator(navigator.onLine ? 'local' : 'offline');
+                if (navigator.onLine) accessGate?.classList.remove('hidden');
+                else if (accessStatus) accessStatus.textContent = 'You are offline. Connect to the internet, then reopen Styve to sync your cloud data.';
+            }
+        });
+    </script>
+
+
+
+    <style id="styve-stable-page-layout">
+      /* Use normal document scrolling; avoid nested fixed-height scroll containers. */
+      html, body {
+        width:100%;
+        height:auto !important;
+        min-height:100% !important;
+        overflow-x:hidden !important;
+        overflow-y:auto !important;
+      }
+      body {
+        display:flex;
+        flex-direction:row;
+        align-items:stretch;
+        min-height:100vh !important;
+        min-height:100dvh !important;
+        overflow:visible !important;
+      }
+      body > .flex-1.flex.flex-col {
+        display:flex;
+        flex-direction:column;
+        height:auto !important;
+        min-height:100vh !important;
+        min-height:100dvh !important;
+        overflow:visible !important;
+      }
+      body > .flex-1.flex.flex-col > main {
+        flex:1 0 auto !important;
+        height:auto !important;
+        min-height:0 !important;
+        overflow:visible !important;
+      }
+      .tab-content.hidden { display:none !important; }
+      .tab-content:not(.hidden) { display:block !important; }
+      #inventory-list-view, #orders-list-view {
+        max-width:100%;
+        overflow-x:auto !important;
+        overflow-y:visible !important;
+        -webkit-overflow-scrolling:touch;
+      }
+      @media (max-width:1023px) {
+        body > .flex-1.flex.flex-col { width:100%; }
+        #sidebar { z-index:60 !important; }
+        #sidebar-backdrop { z-index:55 !important; }
+      }
+    </style>
+
+    <script id="styve-mobile-view-toggle-touch-fallback">
+      (() => {
+        const selectors = [
+          '#orders-grid-toggle', '#orders-list-toggle',
+          '#online-orders-grid-toggle', '#online-orders-list-toggle'
+        ];
+        const applyView = button => {
+          if (!button) return;
+          if (button.id === 'orders-grid-toggle') setOrdersView('grid');
+          else if (button.id === 'orders-list-toggle') setOrdersView('list');
+          else if (button.id === 'online-orders-grid-toggle') setOnlineOrdersView('grid');
+          else if (button.id === 'online-orders-list-toggle') setOnlineOrdersView('list');
+        };
+
+        // Bind directly to the controls after the page markup has loaded.
+        document.querySelectorAll(selectors.join(',')).forEach(button => {
+          button.style.position = 'relative';
+          button.style.zIndex = '30';
+          button.style.pointerEvents = 'auto';
+          button.style.touchAction = 'manipulation';
+          button.addEventListener('touchend', event => {
+            if (!window.matchMedia('(max-width: 1023px)').matches) return;
+            event.preventDefault();
+            event.stopPropagation();
+            applyView(button);
+          }, { passive: false });
+        });
+
+        // Keep delegated click support for mouse, keyboard and dynamically restored markup.
+        document.addEventListener('click', event => {
+          if (!window.matchMedia('(max-width: 1023px)').matches) return;
+          const button = event.target.closest(selectors.join(','));
+          if (!button) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          applyView(button);
+        }, true);
+      })();
+    </script>
+
+
+    <script id="styve-pwa-registration">
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { scope: './' })
+            .catch(error => console.warn('Styve offline support could not be enabled:', error));
+        });
+      }
+    </script>
+</body>
+</html>
+));
                 return match ? Math.max(max, Number(match[1])) : max;
             }, 0);
-            return highest < 9999 ? 'ORD-' + String(highest + 1).padStart(4, '0') : null;
+            return highest < 999 ? 'ORD-' + prefix + String(highest + 1).padStart(3, '0') : null;
         }
         function ensureOrderNumbers() {
-            const used = new Set();
-            let highest = 0;
-            orders.forEach(order => {
-                const match = String(order.orderNumber || '').match(/^ORD-(\d{4})$/);
-                if (match) { used.add(order.orderNumber); highest = Math.max(highest, Number(match[1])); }
+            const byYear = new Map();
+            [...orders].sort((a,b) => {
+                const dateA = String(a.date || '9999-12-31'), dateB = String(b.date || '9999-12-31');
+                return dateA.localeCompare(dateB) || String(a.id || '').localeCompare(String(b.id || ''));
+            }).forEach(order => {
+                const year = getOrderYear(order), prefix = String(year).slice(-2);
+                const next = (byYear.get(year) || 0) + 1;
+                if (next > 999) return;
+                const number = 'ORD-' + prefix + String(next).padStart(3, '0');
+                if (order.orderNumber !== number) { order.orderNumber = number; orderNumbersNeedSync = true; }
+                byYear.set(year, next);
             });
-            let next = highest + 1;
-            // Keep valid short numbers, but migrate legacy timestamp-style orderNumber values too.
-            [...orders].reverse().forEach(order => {
-                if (/^ORD-\\d{4}$/.test(String(order.orderNumber || ''))) return;
-                while (next <= 9999 && used.has('ORD-' + String(next).padStart(4, '0'))) next++;
-                if (next > 9999) return;
-                order.orderNumber = 'ORD-' + String(next).padStart(4, '0');
-                used.add(order.orderNumber);
-                next++;
-            });
+            if (orderNumbersNeedSync) localStorage.setItem('ig_orders', JSON.stringify(orders));
         }
         ensureOrderNumbers();
 
