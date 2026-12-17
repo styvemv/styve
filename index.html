@@ -2919,6 +2919,12 @@ if(format==='jpeg'){
                     const monthExpenses=expenses.filter(expense=>String(expense.date||'').slice(0,7)===month);
                     monthlyProfit=sold.reduce((sum,order)=>sum+orderGrossProfit(order),0)-monthExpenses.reduce((sum,expense)=>sum+Number(expense.amount||0),0);
                 }
+                // Currency exchange is a cash outflow in this business's running
+                // MVR total: buying USD reduces the cumulative amount by the MVR paid.
+                const mvrUsedToBuyUsd=usdWalletTransactions
+                    .filter(t=>t.type==='buy'&&String(t.date||'').slice(0,7)===month&&(!cashLedgerStartDate||String(t.date||'')>=cashLedgerStartDate))
+                    .reduce((sum,t)=>sum+Number(t.mvr||Number(t.usd||0)*Number(t.rate||0)),0);
+                monthlyProfit-=mvrUsedToBuyUsd;
                 running+=monthlyProfit;
                 points.push({label:new Date(year,monthIndex,1).toLocaleDateString('en-US',{month:'short'}),short:new Date(year,monthIndex,1).toLocaleDateString('en-US',{month:'short'}),value:running,monthly:monthlyProfit,kind});
             }
