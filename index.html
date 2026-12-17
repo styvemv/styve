@@ -759,10 +759,10 @@
             <section id="tab-historical-records" class="tab-content hidden space-y-6">
                 <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800">
                     <h3 class="font-bold text-white text-lg">Historical Monthly Records · January–October 2026</h3>
-                    <p class="text-xs text-slate-400 mt-1">Enter monthly sales revenue and operating expenses. Product costs are not required; these records will not change stock or stock purchases.</p>
+                    <p class="text-xs text-slate-400 mt-1">Read-only summary of your saved monthly sales revenue and operating expenses. Product costs were not recorded for these months.</p>
                     <p class="text-xs text-sky-600 mt-2">November 2026 onwards continues to use your normal Styve orders and expense entries.</p>
                 </div>
-                <div id="historical-month-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+                <div id="historical-month-list" class="overflow-x-auto"></div>
             </section>
 
             <!-- PROFIT & LOSS TAB -->
@@ -2842,22 +2842,21 @@ if(format==='jpeg'){
             const container=document.getElementById('historical-month-list'); if(!container)return;
             const months=Array.from({length:10},(_,index)=>'2026-'+String(index+1).padStart(2,'0'));
             const labels=months.map(month=>({month,label:new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'})}));
-            container.innerHTML=labels.map(({month,label})=>{
+            const rows=labels.map(({month,label})=>{
                 const record=historicalMonth(month)||{};
-                const expensesTotal=historicalExpenseTotal(record);
-                const balance=Number(record.sales||0)-expensesTotal;
-                const money=value=>'MVR '+Number(value||0).toFixed(2);
-                return `<div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-3">
-                    <div class="flex items-center justify-between gap-2"><h4 class="font-bold text-white">${label}</h4><span class="text-[10px] text-slate-500">Historical record · Read only</span></div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div><p class="text-xs text-slate-400">Sales revenue</p><b class="text-sm text-white">${money(record.sales)}</b></div>
-                        <div><p class="text-xs text-slate-400">Shipping</p><b class="text-sm text-white">${money(record.shipping)}</b></div>
-                        <div><p class="text-xs text-slate-400">Transport</p><b class="text-sm text-white">${money(record.transport)}</b></div>
-                        <div><p class="text-xs text-slate-400">Others</p><b class="text-sm text-white">${money(record.others)}</b></div>
-                    </div>
-                    <div class="border-t border-slate-800 pt-3"><p class="text-[10px] text-slate-500">Balance after expenses</p><b class="${balance<0?'text-rose-400':'text-emerald-400'}">${money(balance)}</b></div>
-                </div>`;
-            }).join('');
+                const sales=Number(record.sales||0),shipping=Number(record.shipping||0),transport=Number(record.transport||0),others=Number(record.others||0);
+                return {label,sales,shipping,transport,others,expenses:shipping+transport+others,balance:sales-shipping-transport-others};
+            });
+            const money=value=>'MVR '+Number(value||0).toFixed(2);
+            const totals=rows.reduce((a,r)=>({sales:a.sales+r.sales,shipping:a.shipping+r.shipping,transport:a.transport+r.transport,others:a.others+r.others,expenses:a.expenses+r.expenses,balance:a.balance+r.balance}),{sales:0,shipping:0,transport:0,others:0,expenses:0,balance:0});
+            container.className='overflow-x-auto rounded-2xl border border-slate-800';
+            container.innerHTML=`<table class="w-full min-w-[850px] text-left text-xs">
+                <thead class="bg-slate-800 text-slate-300"><tr>
+                    <th class="px-4 py-3">Month</th><th class="px-4 py-3 text-right">Sales Revenue</th><th class="px-4 py-3 text-right">Shipping</th><th class="px-4 py-3 text-right">Transport</th><th class="px-4 py-3 text-right">Others</th><th class="px-4 py-3 text-right">Total Expenses</th><th class="px-4 py-3 text-right">Net Balance</th>
+                </tr></thead>
+                <tbody>${rows.map(r=>`<tr class="border-t border-slate-800 text-slate-200"><td class="px-4 py-3 font-semibold">${r.label}</td><td class="px-4 py-3 text-right">${money(r.sales)}</td><td class="px-4 py-3 text-right">${money(r.shipping)}</td><td class="px-4 py-3 text-right">${money(r.transport)}</td><td class="px-4 py-3 text-right">${money(r.others)}</td><td class="px-4 py-3 text-right text-amber-300">${money(r.expenses)}</td><td class="px-4 py-3 text-right font-bold ${r.balance<0?'text-rose-400':'text-emerald-400'}">${money(r.balance)}</td></tr>`).join('')}</tbody>
+                <tfoot class="bg-slate-800/80 font-bold text-white"><tr><td class="px-4 py-3">Total</td><td class="px-4 py-3 text-right">${money(totals.sales)}</td><td class="px-4 py-3 text-right">${money(totals.shipping)}</td><td class="px-4 py-3 text-right">${money(totals.transport)}</td><td class="px-4 py-3 text-right">${money(totals.others)}</td><td class="px-4 py-3 text-right text-amber-300">${money(totals.expenses)}</td><td class="px-4 py-3 text-right ${totals.balance<0?'text-rose-400':'text-emerald-400'}">${money(totals.balance)}</td></tr></tfoot>
+            </table>`;
         }
 
         function renderMonthlySalesExpenses() {
