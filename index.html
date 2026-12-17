@@ -1894,7 +1894,8 @@
             const legacyExpenses=expenses.filter(e=>!cashLedgerTransactions.some(x=>x.id===e.id)).map(e=>({id:'legacy-'+e.id,date:e.date,currency:e.currency==='USD'?'USD':'MVR',amount:Number(e.amount||0),direction:'out',description:'Expense · '+(e.description||''),reference:e.id}));
             const batches={};stockPurchases.forEach(p=>{if((p.currency||'MVR')!=='MVR')return;const key=p.batchId||p.id;if(!batches[key])batches[key]={id:'STOCK-'+key,date:p.date,currency:'MVR',amount:0,direction:'out',description:'Supplier stock purchase · '+(p.supplier||''),reference:key};batches[key].amount+=Number(p.total||0);});
             const legacyStock=Object.values(batches).filter(x=>!cashLedgerTransactions.some(t=>t.id===x.id));
-            return [...legacyFx,...legacySales,...legacyExpenses,...legacyStock,...cashLedgerTransactions].filter(t=>String(t.date||'')>=cashLedgerStartDate);
+            const normalizedLedger=cashLedgerTransactions.map(t=>{const e=expenses.find(x=>String(x.id)===String(t.id));return e?{...t,date:e.date,currency:e.currency==='USD'?'USD':'MVR',amount:Number(e.amount||0),direction:'out',description:'Expense · '+(e.description||''),reference:e.id}:t;});
+            return [...legacyFx,...legacySales,...legacyExpenses,...legacyStock,...normalizedLedger].filter(t=>String(t.date||'')>=cashLedgerStartDate);
         }
         function balanceFor(currency,through=null){return ledgerEvents().filter(t=>t.currency===currency&&(!through||String(t.date||'')<=through)).reduce((v,t)=>v+(t.direction==='in'?1:-1)*Number(t.amount||0),currency==='MVR'?mvrCashOpeningBalance:usdCashOpeningBalance);}
         function usdWalletBalance(){return balanceFor('USD');}
