@@ -2977,9 +2977,9 @@ if(format==='jpeg'){
         function saveExpense(e) {
             e.preventDefault();const amount=Number(document.getElementById('expense-amount').value);if(!Number.isFinite(amount)||amount<=0){toast('Enter a valid expense amount');return;}
             const eid='EXP-'+Date.now(),edate=document.getElementById('expense-date').value,ecurrency=document.getElementById('expense-currency')?.value||'MVR',edesc=document.getElementById('expense-description').value.trim();expenses.unshift({id:eid,description:edesc,category:document.getElementById('expense-category').value,amount,currency:ecurrency,date:edate});addLedger({id:eid,direction:'out',currency:ecurrency,amount,date:edate,description:'Expense · '+edesc,reference:eid});
-            saveState();document.getElementById('expense-form').reset();document.getElementById('expense-date').value=new Date().toISOString().slice(0,10);renderExpenses();renderBusinessInsights();renderCumulativeProfitTrend();renderMonthlySalesExpenses();toast('Expense saved');
+            saveState();document.getElementById('expense-form').reset();document.getElementById('expense-date').value=new Date().toISOString().slice(0,10);renderExpenses();renderUsdWallet();renderCashLedgerReport();renderBusinessInsights();renderCumulativeProfitTrend();renderMonthlySalesExpenses();toast('Expense saved and cash ledger updated');
         }
-        function deleteExpense(id) { confirmDialog('Delete this expense record?',()=>{expenses=expenses.filter(e=>e.id!==id);removeLedger(id);saveState();renderExpenses();renderBusinessInsights();renderCumulativeProfitTrend();renderMonthlySalesExpenses();toast('Expense deleted');}); }
+        function deleteExpense(id) { confirmDialog('Delete this expense record?',()=>{expenses=expenses.filter(e=>e.id!==id);removeLedger(id);saveState();renderExpenses();renderUsdWallet();renderCashLedgerReport();renderBusinessInsights();renderCumulativeProfitTrend();renderMonthlySalesExpenses();toast('Expense deleted and cash ledger updated');}); }
         function renderExpenses() {
             const formDate=document.getElementById('expense-date');
             if(formDate&&!formDate.value)formDate.value=new Date().toISOString().slice(0,10);
