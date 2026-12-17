@@ -608,7 +608,11 @@
             <!-- STOCK PURCHASES TAB -->
             <section id="tab-stock-purchases" class="tab-content hidden space-y-6">
                 <div class="bg-slate-900 rounded-2xl border border-slate-800 p-5 shadow-sm space-y-4">
-                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4"><div class="rounded-xl border border-sky-200 bg-sky-50 p-4 space-y-3"><div><h3 class="font-bold text-slate-800">MVR Cash Balance</h3><p class="text-xs text-slate-500">Set your MVR cash available before the USD purchases recorded in Styve.</p></div><p id="mvr-cash-balance" class="text-2xl font-extrabold text-sky-800">MVR 0.00</p><form onsubmit="saveMvrCashOpeningBalance(event)" class="grid grid-cols-2 gap-2"><input id="mvr-cash-opening-input" type="number" min="0" step="0.01" required placeholder="Opening MVR cash" class="col-span-2 rounded-lg border px-3 py-2 text-sm"><button class="col-span-2 rounded-lg bg-sky-700 px-3 py-2 text-sm font-bold text-white">Save opening cash</button></form><p class="text-xs text-slate-500">Current cash = opening cash − MVR spent buying USD.</p></div><div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-3"><div><h3 class="font-bold text-slate-800">USD Wallet</h3><p class="text-xs text-slate-500">Record USD bought from the market and track supplier stock and shipping payments.</p></div><p id="usd-wallet-balance" class="text-2xl font-extrabold text-emerald-700">USD 0.00</p><form onsubmit="saveUsdExchange(event)" class="grid grid-cols-2 gap-2"><input id="usd-exchange-amount" type="number" min="0.01" step="0.01" required placeholder="USD received" class="rounded-lg border px-3 py-2 text-sm"><input id="usd-exchange-rate" type="number" min="0.01" step="0.01" required placeholder="MVR per USD" class="rounded-lg border px-3 py-2 text-sm"><input id="usd-exchange-date" type="date" required class="col-span-2 rounded-lg border px-3 py-2 text-sm"><button class="col-span-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white">Record USD purchase</button></form><p id="usd-wallet-mvr-total" class="text-xs text-slate-500">Total MVR exchanged: MVR 0.00</p></div><div class="rounded-xl border border-slate-200 bg-white p-4"><h3 class="font-bold text-slate-800">USD Wallet Activity</h3><div id="usd-wallet-history" class="mt-3 max-h-48 space-y-2 overflow-y-auto"><p class="text-xs text-slate-500">No USD transactions yet.</p></div></div></div>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4"><div class="rounded-xl border border-sky-200 bg-sky-50 p-4 space-y-3"><div><h3 class="font-bold text-slate-800">MVR Cash Balance</h3><p class="text-xs text-slate-500">Set your MVR cash available before the USD purchases recorded in Styve.</p></div><p id="mvr-cash-balance" class="text-2xl font-extrabold text-sky-800">MVR 0.00</p><form onsubmit="saveCashOpeningBalances(event)" class="grid grid-cols-2 gap-2"><input id="mvr-cash-opening-input" type="number" min="0" step="0.01" required placeholder="Opening MVR" class="rounded-lg border px-3 py-2 text-sm"><input id="usd-cash-opening-input" type="number" min="0" step="0.01" required placeholder="Opening USD" class="rounded-lg border px-3 py-2 text-sm"><input id="cash-ledger-start-date" type="date" value="2026-01-01" required class="col-span-2 rounded-lg border px-3 py-2 text-sm"><button class="col-span-2 rounded-lg bg-sky-700 px-3 py-2 text-sm font-bold text-white">Save opening balances</button></form><p class="text-xs text-slate-500">Current cash = opening cash − MVR spent buying USD.</p></div><div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-3"><div><h3 class="font-bold text-slate-800">USD Wallet</h3><p class="text-xs text-slate-500">Record USD bought from the market and track supplier stock and shipping payments.</p></div><p id="usd-wallet-balance" class="text-2xl font-extrabold text-emerald-700">USD 0.00</p><form onsubmit="saveUsdExchange(event)" class="grid grid-cols-2 gap-2"><input id="usd-exchange-amount" type="number" min="0.01" step="0.01" required placeholder="USD received" class="rounded-lg border px-3 py-2 text-sm"><input id="usd-exchange-rate" type="number" min="0.01" step="0.01" required placeholder="MVR per USD" class="rounded-lg border px-3 py-2 text-sm"><input id="usd-exchange-date" type="date" required class="col-span-2 rounded-lg border px-3 py-2 text-sm"><button class="col-span-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white">Record USD purchase</button></form><p id="usd-wallet-mvr-total" class="text-xs text-slate-500">Total MVR exchanged: MVR 0.00</p></div><div class="rounded-xl border border-slate-200 bg-white p-4"><h3 class="font-bold text-slate-800">USD Wallet Activity</h3><div id="usd-wallet-history" class="mt-3 max-h-48 space-y-2 overflow-y-auto"><p class="text-xs text-slate-500">No USD transactions yet.</p></div></div></div>
+                    <div class="rounded-xl border border-slate-700 bg-slate-950 p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-bold text-white">Monthly & Yearly Cash Ledger</h3><div class="flex gap-2"><select id="cash-ledger-period" onchange="renderCashLedgerReport()" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-2 text-xs text-white"><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select><input id="cash-ledger-date" type="month" value="2026-01" onchange="renderCashLedgerReport()" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-2 text-xs text-white"></div></div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3"><div class="rounded-lg bg-white p-3 text-slate-800"><b>MVR</b><div class="grid grid-cols-2 gap-2 mt-2 text-xs"><span>Opening</span><b id="cash-mvr-opening">MVR 0.00</b><span>Money in</span><b id="cash-mvr-in">MVR 0.00</b><span>Money out</span><b id="cash-mvr-out">MVR 0.00</b><span>Closing</span><b id="cash-mvr-closing">MVR 0.00</b></div></div><div class="rounded-lg bg-white p-3 text-slate-800"><b>USD</b><div class="grid grid-cols-2 gap-2 mt-2 text-xs"><span>Opening</span><b id="cash-usd-opening">USD 0.00</b><span>Money in</span><b id="cash-usd-in">USD 0.00</b><span>Money out</span><b id="cash-usd-out">USD 0.00</b><span>Closing</span><b id="cash-usd-closing">USD 0.00</b></div></div></div>
+                    <div><b class="text-xs text-slate-300">Ledger entries</b><div id="cash-ledger-history" class="mt-2 max-h-64 overflow-y-auto rounded-lg bg-white px-3"></div></div></div>
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div><h3 class="font-bold text-base text-white">Record New Stock Purchase</h3><p class="text-xs text-slate-400 mt-1">Record supplier replenishments. Purchases automatically increase product stock and remain separate from operating expenses.</p></div>
                         <div class="text-right"><p class="text-[10px] uppercase tracking-wide text-slate-500">Purchase records</p><p id="stock-purchase-count" class="text-lg font-extrabold text-white">0</p></div>
@@ -727,7 +731,7 @@
                         <form id="expense-form" onsubmit="saveExpense(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <input id="expense-description" required maxlength="80" placeholder="Expense description" class="sm:col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
                             <select id="expense-category" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"><option>Shipping</option><option>Transport</option><option>USD Purchase</option><option>Others</option></select>
-                            <input id="expense-amount" type="number" min="0.01" step="0.01" required placeholder="Amount (MVR)" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                            <input id="expense-amount" type="number" min="0.01" step="0.01" required placeholder="Amount" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"><select id="expense-currency" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"><option value="MVR">MVR</option><option value="USD">USD</option></select>
                             <input id="expense-date" type="date" required class="sm:col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
                             <button class="sm:col-span-2 bg-pink-600 hover:bg-pink-500 text-white rounded-lg py-2.5 text-sm font-bold">Save expense</button>
                         </form>
@@ -958,7 +962,7 @@
 
                 <div class="grid grid-cols-2 gap-3">
                     <div><label class="block text-slate-400 mb-1 text-xs font-semibold">Status</label><select id="order-status" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none"><option>Pending</option><option>Paid</option><option>Packed</option><option>Shipped</option><option>Sold</option></select></div>
-                    <div><label class="block text-slate-400 mb-1 text-xs font-semibold">Payment</label><select id="order-payment" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none"><option>BML Transfer</option><option>MIB Transfer</option><option>Cash on Delivery</option></select></div>
+                    <div><label class="block text-slate-400 mb-1 text-xs font-semibold">Payment</label><select id="order-payment" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none"><option>BML Transfer</option><option>MIB Transfer</option><option>Cash on Delivery</option></select><label class="block text-slate-400 mt-2 mb-1 text-xs font-semibold">Payment currency</label><select id="order-payment-currency" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl focus:outline-none"><option value="MVR">MVR</option><option value="USD">USD</option></select></div>
                 </div>
 
                 <div class="flex justify-end gap-2 pt-3 border-t border-slate-800"><button type="button" onclick="closeOrderModal()" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl font-semibold transition">Cancel</button><button type="submit" class="px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl font-bold transition shadow-md">Complete Order</button></div>
@@ -998,7 +1002,7 @@
             indicator.title = 'Styve cloud sync status: ' + state[0];
         }
 
-        function cloudSnapshot() { return { products, orders, chats, expenses, stockPurchases, usdWalletTransactions, mvrCashOpeningBalance, historicalMonthly, previousYearProfit, onlineDeliverySentIds, onlineCustomerSentIds, schemaVersion: 1, updatedAt: new Date().toISOString() }; }
+        function cloudSnapshot() { return { products, orders, chats, expenses, stockPurchases, usdWalletTransactions, mvrCashOpeningBalance, usdCashOpeningBalance, cashLedgerStartDate, cashLedgerTransactions, historicalMonthly, previousYearProfit, onlineDeliverySentIds, onlineCustomerSentIds, schemaVersion: 1, updatedAt: new Date().toISOString() }; }
         async function styveCloudRequest(action, data) {
             const response = await fetch(STYVE_SYNC_URL, {
                 method: 'POST',
@@ -1086,6 +1090,9 @@
             if (Array.isArray(data.stockPurchases)) stockPurchases = data.stockPurchases;
             if (Array.isArray(data.usdWalletTransactions)) usdWalletTransactions = data.usdWalletTransactions;
             if (Number.isFinite(Number(data.mvrCashOpeningBalance)) && Number(data.mvrCashOpeningBalance) >= 0) mvrCashOpeningBalance = Number(data.mvrCashOpeningBalance);
+            if(Number.isFinite(Number(data.usdCashOpeningBalance))&&Number(data.usdCashOpeningBalance)>=0)usdCashOpeningBalance=Number(data.usdCashOpeningBalance);
+            if(typeof data.cashLedgerStartDate==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(data.cashLedgerStartDate))cashLedgerStartDate=data.cashLedgerStartDate;
+            if(Array.isArray(data.cashLedgerTransactions))cashLedgerTransactions=data.cashLedgerTransactions;
             if (Array.isArray(data.historicalMonthly)) historicalMonthly = data.historicalMonthly;
             if (data.previousYearProfit && typeof data.previousYearProfit === 'object') previousYearProfit = data.previousYearProfit;
             if (Array.isArray(data.onlineDeliverySentIds)) onlineDeliverySentIds = data.onlineDeliverySentIds.map(String);
@@ -1099,7 +1106,13 @@
             localStorage.setItem('ig_expenses', JSON.stringify(expenses));
             localStorage.setItem('ig_stock_purchases', JSON.stringify(stockPurchases));
                 localStorage.setItem('ig_usd_wallet_transactions', JSON.stringify(usdWalletTransactions));
+                localStorage.setItem('ig_usd_cash_opening_balance',String(usdCashOpeningBalance));
+                localStorage.setItem('ig_cash_ledger_start_date',cashLedgerStartDate);
+                localStorage.setItem('ig_cash_ledger_transactions',JSON.stringify(cashLedgerTransactions));
                 localStorage.setItem('ig_mvr_cash_opening_balance', String(mvrCashOpeningBalance));
+                localStorage.setItem('ig_usd_cash_opening_balance',String(usdCashOpeningBalance));
+                localStorage.setItem('ig_cash_ledger_start_date',cashLedgerStartDate);
+                localStorage.setItem('ig_cash_ledger_transactions',JSON.stringify(cashLedgerTransactions));
             localStorage.setItem('ig_historical_monthly', JSON.stringify(historicalMonthly));
             localStorage.setItem('ig_previous_year_profit', JSON.stringify(previousYearProfit));
             refreshAll(); renderInbox();
@@ -1247,6 +1260,9 @@
         let stockPurchases = loadKey('ig_stock_purchases', []);
         let usdWalletTransactions = loadKey('ig_usd_wallet_transactions', []);
         let mvrCashOpeningBalance = (() => { const value = Number(localStorage.getItem('ig_mvr_cash_opening_balance')); return Number.isFinite(value) && value >= 0 ? value : 0; })();
+        let usdCashOpeningBalance = (() => { const value=Number(localStorage.getItem('ig_usd_cash_opening_balance')); return Number.isFinite(value)&&value>=0?value:0; })();
+        let cashLedgerStartDate=localStorage.getItem('ig_cash_ledger_start_date')||'2026-01-01';
+        let cashLedgerTransactions=loadKey('ig_cash_ledger_transactions',[]);
         let historicalMonthly = loadKey('ig_historical_monthly', []);
         let previousYearProfit = (() => { try { return JSON.parse(localStorage.getItem('ig_previous_year_profit')) || null; } catch(e) { return null; } })();
         let activeChatId = chats[0]?.id || null;
@@ -1347,6 +1363,7 @@
             renderInventory();
             renderStockPurchases();
             renderUsdWallet();
+            renderCashLedgerReport();
             renderOrders();
         }
 
@@ -1373,7 +1390,7 @@
             if (tabId === 'dashboard') renderDashboard();
             if (tabId === 'dashboard' && cloudToken) loadOnlineOrders();
             if (tabId === 'inventory') renderInventory();
-            if (tabId === 'stock-purchases') { renderStockPurchases(); renderUsdWallet(); updateStockPurchaseCurrencyFields(); }
+            if (tabId === 'stock-purchases') { renderStockPurchases(); renderUsdWallet(); renderCashLedgerReport(); updateStockPurchaseCurrencyFields(); }
             if (tabId === 'orders') renderOrders();
             if (tabId === 'online-orders') loadOnlineOrders();
             if (tabId === 'expenses') renderExpenses();
@@ -1862,9 +1879,23 @@
             refreshAll();
         }
 
-        function usdWalletBalance(){return usdWalletTransactions.reduce((v,t)=>v+(t.type==='buy'?1:-1)*Number(t.usd||0),0);}
-        function mvrCashBalance(){const spent=usdWalletTransactions.filter(t=>t.type==='buy').reduce((sum,t)=>sum+Number(t.mvr||Number(t.usd||0)*Number(t.rate||0)),0);return mvrCashOpeningBalance-spent;}
-        function saveMvrCashOpeningBalance(event){event.preventDefault();const input=document.getElementById('mvr-cash-opening-input');const value=Number(input?.value);if(!Number.isFinite(value)||value<0){toast('Enter a valid opening MVR cash amount');return;}mvrCashOpeningBalance=value;saveState();renderUsdWallet();toast('Opening MVR cash balance saved.');}
+        function ledgerEvents(){
+            const legacy=usdWalletTransactions.flatMap(t=>t.type==='buy'?[{id:'legacy-'+t.id+'-m',date:t.date,currency:'MVR',amount:Number(t.mvr||Number(t.usd||0)*Number(t.rate||0)),direction:'out',description:'MVR used to buy USD',reference:t.id},{id:'legacy-'+t.id+'-u',date:t.date,currency:'USD',amount:Number(t.usd||0),direction:'in',description:'USD purchased',reference:t.id}]:[{id:'legacy-'+t.id,date:t.date,currency:'USD',amount:Number(t.usd||0),direction:'out',description:'USD stock payment',reference:t.id}]);
+            return [...legacy,...cashLedgerTransactions].filter(t=>String(t.date||'')>=cashLedgerStartDate);
+        }
+        function balanceFor(currency,through=null){return ledgerEvents().filter(t=>t.currency===currency&&(!through||String(t.date||'')<=through)).reduce((v,t)=>v+(t.direction==='in'?1:-1)*Number(t.amount||0),currency==='MVR'?mvrCashOpeningBalance:usdCashOpeningBalance);}
+        function usdWalletBalance(){return balanceFor('USD');}
+        function mvrCashBalance(){return balanceFor('MVR');}
+        function addLedger({id,direction,currency,amount,date,description,reference}){const v=Number(amount);if(!id||!['in','out'].includes(direction)||!['MVR','USD'].includes(currency)||!(v>0)||!date)return;const row={id,direction,currency,amount:v,date,description,reference};const i=cashLedgerTransactions.findIndex(x=>x.id===id);if(i<0)cashLedgerTransactions.unshift(row);else cashLedgerTransactions[i]=row;}
+        function removeLedger(id){cashLedgerTransactions=cashLedgerTransactions.filter(x=>x.id!==id);}
+        function saveCashOpeningBalances(e){e.preventDefault();const m=Number(document.getElementById('mvr-cash-opening-input').value),u=Number(document.getElementById('usd-cash-opening-input').value),d=document.getElementById('cash-ledger-start-date').value;if(!Number.isFinite(m)||m<0||!Number.isFinite(u)||u<0||!d){toast('Enter valid opening balances and date');return;}mvrCashOpeningBalance=m;usdCashOpeningBalance=u;cashLedgerStartDate=d;saveState();renderUsdWallet();renderCashLedgerReport();toast('Opening cash balances saved.');}
+        function renderCashLedgerReport(){
+            const mode=document.getElementById('cash-ledger-period')?.value||'monthly',v=document.getElementById('cash-ledger-date')?.value||'2026-01';
+            const start=mode==='yearly'?v+'-01-01':v+'-01',end=mode==='yearly'?v+'-12-31':new Date(Number(v.slice(0,4)),Number(v.slice(5,7)),0).toISOString().slice(0,10),ev=ledgerEvents();
+            const calc=c=>{const base=c==='MVR'?mvrCashOpeningBalance:usdCashOpeningBalance,sign=x=>x.direction==='in'?1:-1,prior=ev.filter(x=>x.currency===c&&x.date<start).reduce((n,x)=>n+sign(x)*Number(x.amount||0),base),rows=ev.filter(x=>x.currency===c&&x.date>=start&&x.date<=end),inc=rows.filter(x=>x.direction==='in').reduce((n,x)=>n+Number(x.amount||0),0),out=rows.filter(x=>x.direction==='out').reduce((n,x)=>n+Number(x.amount||0),0);return {prior,inc,out,close:prior+inc-out};};
+            for(const c of ['MVR','USD']){const x=calc(c),p=c.toLowerCase();for(const [k,n] of [['opening',x.prior],['in',x.inc],['out',x.out],['closing',x.close]]){const el=document.getElementById('cash-'+p+'-'+k);if(el)el.textContent=c+' '+n.toFixed(2);}}
+            const h=document.getElementById('cash-ledger-history');if(h){const rows=ev.filter(x=>x.date>=start&&x.date<=end).sort((a,b)=>b.date.localeCompare(a.date));h.innerHTML=rows.map(x=>'<div class="flex justify-between gap-3 border-b py-2 text-xs"><div><b>'+escapeBusinessText(x.description||'Cash movement')+'</b><p class="text-slate-500">'+escapeBusinessText(x.date)+' · '+escapeBusinessText(x.reference||'')+'</p></div><b class="'+(x.direction==='in'?'text-emerald-700':'text-rose-600')+'">'+(x.direction==='in'?'+':'−')+x.currency+' '+Number(x.amount).toFixed(2)+'</b></div>').join('')||'<p class="py-3 text-xs text-slate-500">No entries for this period.</p>';}
+        }
         function renderUsdWallet(){
             const balance=document.getElementById('usd-wallet-balance');
             const mvrCash=document.getElementById('mvr-cash-balance');
@@ -1876,6 +1907,8 @@
             if(balance)balance.textContent='USD '+usdWalletBalance().toFixed(2);
             if(mvrCash){const current=mvrCashBalance();mvrCash.textContent='MVR '+current.toFixed(2);mvrCash.className='text-2xl font-extrabold '+(current<0?'text-rose-700':'text-sky-800');}
             if(openingInput && document.activeElement!==openingInput)openingInput.value=mvrCashOpeningBalance.toFixed(2);
+            const ui=document.getElementById('usd-cash-opening-input');if(ui&&document.activeElement!==ui)ui.value=usdCashOpeningBalance.toFixed(2);
+            const di=document.getElementById('cash-ledger-start-date');if(di&&document.activeElement!==di)di.value=cashLedgerStartDate;
             if(mvrTotal)mvrTotal.textContent='Total MVR exchanged: MVR '+totalMvr.toFixed(2);
             if(history){
                 const rows=usdWalletTransactions.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
@@ -1888,14 +1921,14 @@
                 }).join(''):'<p class="text-xs text-slate-500">No USD transactions yet.</p>';
             }
         }
-        function saveUsdExchange(event){event.preventDefault();const usd=Number(document.getElementById('usd-exchange-amount').value),rate=Number(document.getElementById('usd-exchange-rate').value),date=document.getElementById('usd-exchange-date').value;if(!(usd>0&&rate>0&&date)){toast('Enter valid USD, exchange rate and date');return;}usdWalletTransactions.unshift({id:'FX-'+Date.now(),type:'buy',usd,rate,mvr:usd*rate,date});saveState();renderUsdWallet();renderCumulativeProfitTrend();renderMonthlySalesExpenses();document.getElementById('usd-exchange-amount').value='';document.getElementById('usd-exchange-rate').value='';toast('USD recorded in wallet, not as an expense.');}
+        function saveUsdExchange(event){event.preventDefault();const usd=Number(document.getElementById('usd-exchange-amount').value),rate=Number(document.getElementById('usd-exchange-rate').value),date=document.getElementById('usd-exchange-date').value;if(!(usd>0&&rate>0&&date)){toast('Enter valid USD, exchange rate and date');return;}const id='FX-'+Date.now();usdWalletTransactions.unshift({id,type:'buy',usd,rate,mvr:usd*rate,date});saveState();renderUsdWallet();renderCashLedgerReport();renderCumulativeProfitTrend();renderMonthlySalesExpenses();document.getElementById('usd-exchange-amount').value='';document.getElementById('usd-exchange-rate').value='';toast('USD purchase recorded: MVR decreased and USD increased.');}
         function updateStockPurchaseCurrencyFields(){const usd=document.getElementById('stock-purchase-currency')?.value==='USD';const shippingLabel=document.getElementById('stock-purchase-shipping-currency'),wrap=document.getElementById('stock-purchase-rate-wrap'),rate=document.getElementById('stock-purchase-rate');if(shippingLabel)shippingLabel.textContent=usd?'USD':'MVR';if(wrap)wrap.classList.toggle('hidden',!usd);if(rate)rate.required=usd;document.querySelectorAll('.stock-line-cost-currency').forEach(el=>el.textContent=usd?'USD':'MVR');}
         function stockPurchaseProductOptions(selected=''){return '<option value="">Select product</option>'+products.slice().sort((a,b)=>{const x=String(a.sku||'').trim(),y=String(b.sku||'').trim();if(!x&&y)return 1;if(x&&!y)return -1;return x.localeCompare(y,undefined,{numeric:true,sensitivity:'base'});}).map(p=>'<option value="'+String(p.id).replace(/"/g,'&quot;')+'" '+(String(p.id)===String(selected)?'selected':'')+'>'+escapeBusinessText(p.sku||'No SKU')+' · '+escapeBusinessText(p.name)+'</option>').join('');}
         function addStockPurchaseLine(productId='',qty='',cost=''){const wrap=document.getElementById('stock-purchase-lines');if(!wrap)return;const row=document.createElement('div');row.className='stock-purchase-line grid grid-cols-1 sm:grid-cols-12 gap-2 items-end rounded-lg bg-slate-800/70 p-2';row.innerHTML='<label class="text-[10px] font-semibold text-slate-400 sm:col-span-5">Product<select class="stock-line-product mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 text-white px-2 py-2 text-xs" onchange="renderStockPurchasePreview()" required>'+stockPurchaseProductOptions(productId)+'</select></label><label class="text-[10px] font-semibold text-slate-400 sm:col-span-2">Quantity<input class="stock-line-qty mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 text-white px-2 py-2 text-xs" type="number" min="1" step="1" value="'+qty+'" placeholder="Qty" oninput="renderStockPurchasePreview()" required></label><label class="text-[10px] font-semibold text-slate-400 sm:col-span-3">Unit cost (<span class="stock-line-cost-currency">'+(document.getElementById('stock-purchase-currency')?.value==='USD'?'USD':'MVR')+'</span>)<input class="stock-line-cost mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 text-white px-2 py-2 text-xs" type="number" min="0" step="0.01" value="'+cost+'" placeholder="0.00" oninput="renderStockPurchasePreview()" required></label><div class="sm:col-span-2"><button type="button" onclick="this.closest(\'.stock-purchase-line\').remove();renderStockPurchasePreview()" class="w-full rounded-lg border border-rose-900 px-2 py-2 text-xs text-rose-300">Remove</button></div>';wrap.appendChild(row);updateStockPurchaseCurrencyFields();renderStockPurchasePreview();}
         function getStockPurchaseLines(){return Array.from(document.querySelectorAll('#stock-purchase-lines .stock-purchase-line')).map(row=>({row,productId:row.querySelector('.stock-line-product').value,qty:Number(row.querySelector('.stock-line-qty').value),unitCost:Number(row.querySelector('.stock-line-cost').value)}));}
         function calculateStockPurchaseBatch(){const lines=getStockPurchaseLines(),shipping=Number(document.getElementById('stock-purchase-shipping')?.value||0),currency=document.getElementById('stock-purchase-currency')?.value||'MVR',rate=currency==='USD'?Number(document.getElementById('stock-purchase-rate')?.value):1,margin=Number(document.getElementById('stock-purchase-margin')?.value||40),valid=lines.filter(x=>x.productId&&Number.isInteger(x.qty)&&x.qty>0&&Number.isFinite(x.unitCost)&&x.unitCost>=0),purchaseValue=valid.reduce((n,x)=>n+x.qty*x.unitCost,0);return {lines:valid,shipping,currency,rate,margin,purchaseValue,valid:valid.length===lines.length&&valid.length>0&&purchaseValue>0&&Number.isFinite(shipping)&&shipping>=0&&Number.isFinite(rate)&&rate>0&&Number.isFinite(margin)&&margin>=0&&margin<100};}
         function renderStockPurchasePreview(){const box=document.getElementById('stock-purchase-preview');if(!box)return;const d=calculateStockPurchaseBatch();if(!d.lines.length){box.innerHTML='<p class="text-xs text-slate-400">Add product lines to calculate landed costs and recommended retail prices.</p>';return;}const factor=d.rate||1,shippingMvr=d.shipping*factor,rows=d.lines.map(x=>{const value=x.qty*x.unitCost,allocated=d.purchaseValue?d.shipping*value/d.purchaseValue:0,landed=(value+allocated)*factor/x.qty,target=landed/(1-d.margin/100),retail=Math.ceil((target-1e-9)/5)*5,profit=retail-landed;return {...x,product:products.find(p=>String(p.id)===String(x.productId)),value,allocated,landed,target,retail,profit,batchProfit:profit*x.qty};});const fmt=n=>'MVR '+Number(n||0).toFixed(2);box.innerHTML='<div class="flex flex-wrap justify-between gap-2 mb-3"><p class="text-sm font-bold text-white">Landed cost & selling price preview</p><p class="text-xs text-amber-300">Shipping allocation: '+fmt(shippingMvr)+'</p></div><div class="overflow-x-auto"><table class="w-full text-left text-[10px] min-w-[760px]"><thead class="text-slate-400"><tr><th class="p-2">Product</th><th class="p-2 text-right">Shipping share</th><th class="p-2 text-right">Landed / piece</th><th class="p-2 text-right">Exact target</th><th class="p-2 text-right">Retail price</th><th class="p-2 text-right">Profit / piece</th><th class="p-2 text-right">Batch profit</th></tr></thead><tbody>'+rows.map(x=>'<tr class="border-t border-slate-800 text-slate-200"><td class="p-2">'+escapeBusinessText(x.product?.sku||'')+' · '+escapeBusinessText(x.product?.name||'')+' <span class="text-slate-500">('+x.qty+' pcs)</span></td><td class="p-2 text-right">'+fmt(x.allocated*factor)+'</td><td class="p-2 text-right">'+fmt(x.landed)+'</td><td class="p-2 text-right">'+fmt(x.target)+'</td><td class="p-2 text-right font-bold text-amber-300">'+fmt(x.retail)+'</td><td class="p-2 text-right">'+fmt(x.profit)+'</td><td class="p-2 text-right">'+fmt(x.batchProfit)+'</td></tr>').join('')+'</tbody></table></div><div class="mt-3 flex flex-wrap justify-between gap-2 text-xs text-slate-300"><span>Batch purchase value: '+fmt(d.purchaseValue*factor)+'</span><b class="text-emerald-300">Estimated batch gross profit: '+fmt(rows.reduce((n,x)=>n+x.batchProfit,0))+'</b></div><p class="mt-2 text-[10px] text-slate-500">Retail price is rounded UP to the next MVR 5 to preserve at least the selected gross margin. Preview is in MVR.</p>';}
-        function saveStockPurchase(event){event.preventDefault();const d=calculateStockPurchaseBatch(),supplier=document.getElementById('stock-purchase-supplier').value.trim(),date=document.getElementById('stock-purchase-date').value,notes=document.getElementById('stock-purchase-notes').value.trim();if(!supplier||!date||!d.valid){toast('Enter supplier, date, valid product lines, shipping and exchange rate.');return;}const ids=d.lines.map(x=>String(x.productId));if(new Set(ids).size!==ids.length){toast('Each product can only appear once in a batch. Combine quantities on the same product line.');return;}const totalInput=d.purchaseValue+d.shipping,totalMvr=totalInput*d.rate;if(d.currency==='USD'&&usdWalletBalance()+0.000001<totalInput){toast('Insufficient USD wallet balance for this supplier batch.');return;}const batchId='BATCH-'+Date.now(),applyPrices=document.getElementById('stock-purchase-apply-prices').checked;const rows=d.lines.map(x=>{const p=products.find(v=>String(v.id)===String(x.productId)),lineValue=x.qty*x.unitCost,allocated=d.purchaseValue?d.shipping*lineValue/d.purchaseValue:0,lineTotal=(lineValue+allocated)*d.rate,landed=lineTotal/x.qty,target=landed/(1-d.margin/100),retail=Math.ceil((target-1e-9)/5)*5,oldQty=Math.max(0,Number(p.stock)||0),oldCost=Math.max(0,Number(p.cost)||0);p.cost=(oldQty*oldCost+lineTotal)/(oldQty+x.qty);p.stock=oldQty+x.qty;if(applyPrices)p.price=retail;return {id:'STK-'+Date.now()+'-'+String(p.id),batchId,productId:p.id,productName:p.name,sku:p.sku||'',supplier,date,qty:x.qty,currency:d.currency,unitCost:x.unitCost,shippingCost:allocated,shippingCostMvr:allocated*d.rate,exchangeRate:d.rate,total:lineTotal,originalTotal:lineValue+allocated,landedCostPerPiece:landed,targetPrice:target,retailPrice:retail,margin:d.margin,notes};});stockPurchases.unshift(...rows);if(d.currency==='USD'&&totalInput>0)usdWalletTransactions.unshift({id:'FX-'+Date.now()+'-USE',type:'use',usd:totalInput,rate:d.rate,mvr:totalMvr,date,stockPurchaseId:batchId,description:'Supplier batch: stock and allocated shipping'});saveState();document.getElementById('stock-purchase-form').reset();document.getElementById('stock-purchase-lines').innerHTML='';document.getElementById('stock-purchase-date').value=new Date().toISOString().slice(0,10);document.getElementById('stock-purchase-margin').value='40';addStockPurchaseLine();updateStockPurchaseCurrencyFields();renderInventory();renderStockPurchases();renderUsdWallet();renderCumulativeProfitTrend();renderMonthlySalesExpenses();toast('Supplier batch saved. Shipping allocated by purchase value and landed costs added to inventory.');}
+        function saveStockPurchase(event){event.preventDefault();const d=calculateStockPurchaseBatch(),supplier=document.getElementById('stock-purchase-supplier').value.trim(),date=document.getElementById('stock-purchase-date').value,notes=document.getElementById('stock-purchase-notes').value.trim();if(!supplier||!date||!d.valid){toast('Enter supplier, date, valid product lines, shipping and exchange rate.');return;}const ids=d.lines.map(x=>String(x.productId));if(new Set(ids).size!==ids.length){toast('Each product can only appear once in a batch. Combine quantities on the same product line.');return;}const totalInput=d.purchaseValue+d.shipping,totalMvr=totalInput*d.rate;if(d.currency==='USD'&&usdWalletBalance()+0.000001<totalInput){toast('Insufficient USD wallet balance for this supplier batch.');return;}const batchId='BATCH-'+Date.now(),applyPrices=document.getElementById('stock-purchase-apply-prices').checked;const rows=d.lines.map(x=>{const p=products.find(v=>String(v.id)===String(x.productId)),lineValue=x.qty*x.unitCost,allocated=d.purchaseValue?d.shipping*lineValue/d.purchaseValue:0,lineTotal=(lineValue+allocated)*d.rate,landed=lineTotal/x.qty,target=landed/(1-d.margin/100),retail=Math.ceil((target-1e-9)/5)*5,oldQty=Math.max(0,Number(p.stock)||0),oldCost=Math.max(0,Number(p.cost)||0);p.cost=(oldQty*oldCost+lineTotal)/(oldQty+x.qty);p.stock=oldQty+x.qty;if(applyPrices)p.price=retail;return {id:'STK-'+Date.now()+'-'+String(p.id),batchId,productId:p.id,productName:p.name,sku:p.sku||'',supplier,date,qty:x.qty,currency:d.currency,unitCost:x.unitCost,shippingCost:allocated,shippingCostMvr:allocated*d.rate,exchangeRate:d.rate,total:lineTotal,originalTotal:lineValue+allocated,landedCostPerPiece:landed,targetPrice:target,retailPrice:retail,margin:d.margin,notes};});stockPurchases.unshift(...rows);if(d.currency==='USD'&&totalInput>0){const fx='FX-'+Date.now()+'-USE';usdWalletTransactions.unshift({id:fx,type:'use',usd:totalInput,rate:d.rate,mvr:totalMvr,date,stockPurchaseId:batchId,description:'Supplier batch: stock and allocated shipping'});addLedger({id:fx,direction:'out',currency:'USD',amount:totalInput,date,description:'Supplier stock purchase · '+supplier,reference:batchId});}else if(d.currency==='MVR'&&totalInput>0)addLedger({id:'STOCK-'+batchId,direction:'out',currency:'MVR',amount:totalInput,date,description:'Supplier stock purchase · '+supplier,reference:batchId});saveState();document.getElementById('stock-purchase-form').reset();document.getElementById('stock-purchase-lines').innerHTML='';document.getElementById('stock-purchase-date').value=new Date().toISOString().slice(0,10);document.getElementById('stock-purchase-margin').value='40';addStockPurchaseLine();updateStockPurchaseCurrencyFields();renderInventory();renderStockPurchases();renderUsdWallet();renderCumulativeProfitTrend();renderMonthlySalesExpenses();toast('Supplier batch saved. Shipping allocated by purchase value and landed costs added to inventory.');}
         function deleteStockPurchase(id) {
             const record=stockPurchases.find(p=>String(p.id)===String(id));
             if(!record)return;
@@ -2185,6 +2218,7 @@ if(format==='jpeg'){
             return true;
         }
 
+        function recordSoldOrder(order,yes){const id='SALE-'+order.id;if(!yes){removeLedger(id);return;}addLedger({id,direction:'in',currency:order.paymentCurrency==='USD'?'USD':'MVR',amount:Number(order.total||0),date:order.date||new Date().toISOString().slice(0,10),description:'Sales receipt · '+getOrderNumber(order),reference:getOrderNumber(order)});}
         function updateOrderStatus(id, status) {
             const order = orders.find(o => String(o.id) === String(id));
             if (!order) return;
@@ -2204,7 +2238,7 @@ if(format==='jpeg'){
                 return;
             }
 
-            orders = orders.map(o => String(o.id) === String(id) ? { ...o, status } : o);
+            const updated={...order,status};recordSoldOrder(updated,willBeSold);orders = orders.map(o => String(o.id) === String(id) ? updated : o);
             refreshAll();
             toast(willBeSold && !wasSold
                 ? "Sale recorded and stock deducted"
@@ -2358,6 +2392,7 @@ if(format==='jpeg'){
             document.getElementById('order-boat-ferry-details').value = order.boatFerryDetails || '';
             document.getElementById('order-status').value = order.status || 'Pending';
             document.getElementById('order-payment').value = order.payment || 'BML Transfer';
+            document.getElementById('order-payment-currency').value=order.paymentCurrency||'MVR';
             toggleOrderDeliveryFields();
             renderOrderCart();
             const title = document.querySelector('#order-modal h3');
@@ -2381,7 +2416,8 @@ if(format==='jpeg'){
                 items: orderCart.map(item => ({ ...item, cost: Number(item.cost ?? products.find(p => String(p.id) === String(item.productId))?.cost ?? 0) })),
                 total: orderCart.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.qty || 0), 0),
                 status: document.getElementById('order-status').value,
-                payment: document.getElementById('order-payment').value
+                payment: document.getElementById('order-payment').value,
+                paymentCurrency: document.getElementById('order-payment-currency')?.value || 'MVR'
             };
             if (editingOrderId) {
                 const index = orders.findIndex(o => String(o.id) === String(editingOrderId));
@@ -2394,7 +2430,7 @@ if(format==='jpeg'){
                     if (wasSold) applyOrderStock(previous, -1);
                     return;
                 }
-                orders[index] = { ...previous, ...updatedFields };
+                orders[index] = { ...previous, ...updatedFields };recordSoldOrder(orders[index],willBeSold);
                 closeOrderModal();
                 refreshAll();
                 toast('Order updated successfully' + (wasSold !== willBeSold ? (willBeSold ? ' and stock deducted' : ' and stock restored') : ''));
@@ -2409,6 +2445,7 @@ if(format==='jpeg'){
                 ...updatedFields
             };
             if (newOrder.status === 'Sold' && !applyOrderStock(newOrder, -1)) return;
+            if(newOrder.status==='Sold')recordSoldOrder(newOrder,true);
             orders.unshift(newOrder);
             closeOrderModal();
             refreshAll();
@@ -2700,7 +2737,7 @@ if(format==='jpeg'){
             const idx = orders.findIndex(o => o.id === id);
             if (idx < 0) return;
             const [removed] = orders.splice(idx, 1);
-            if (removed.status === 'Sold') applyOrderStock(removed, 1);
+            if (removed.status === 'Sold') {applyOrderStock(removed, 1);recordSoldOrder(removed,false);}
             refreshAll();
             toast(`Deleted order ${getOrderNumber(removed)}`, () => {
                 if (removed.status === 'Sold' && !applyOrderStock(removed, -1)) {
@@ -2905,10 +2942,10 @@ if(format==='jpeg'){
         }
         function saveExpense(e) {
             e.preventDefault();const amount=Number(document.getElementById('expense-amount').value);if(!Number.isFinite(amount)||amount<=0){toast('Enter a valid expense amount');return;}
-            expenses.unshift({id:'EXP-'+Date.now(),description:document.getElementById('expense-description').value.trim(),category:document.getElementById('expense-category').value,amount,date:document.getElementById('expense-date').value});
+            const eid='EXP-'+Date.now(),edate=document.getElementById('expense-date').value,ecurrency=document.getElementById('expense-currency')?.value||'MVR',edesc=document.getElementById('expense-description').value.trim();expenses.unshift({id:eid,description:edesc,category:document.getElementById('expense-category').value,amount,currency:ecurrency,date:edate});addLedger({id:eid,direction:'out',currency:ecurrency,amount,date:edate,description:'Expense · '+edesc,reference:eid});
             saveState();document.getElementById('expense-form').reset();document.getElementById('expense-date').value=new Date().toISOString().slice(0,10);renderExpenses();renderBusinessInsights();renderCumulativeProfitTrend();renderMonthlySalesExpenses();toast('Expense saved');
         }
-        function deleteExpense(id) { confirmDialog('Delete this expense record?',()=>{expenses=expenses.filter(e=>e.id!==id);saveState();renderExpenses();renderBusinessInsights();renderCumulativeProfitTrend();renderMonthlySalesExpenses();toast('Expense deleted');}); }
+        function deleteExpense(id) { confirmDialog('Delete this expense record?',()=>{expenses=expenses.filter(e=>e.id!==id);removeLedger(id);saveState();renderExpenses();renderBusinessInsights();renderCumulativeProfitTrend();renderMonthlySalesExpenses();toast('Expense deleted');}); }
         function renderExpenses() {
             const formDate=document.getElementById('expense-date');
             if(formDate&&!formDate.value)formDate.value=new Date().toISOString().slice(0,10);
