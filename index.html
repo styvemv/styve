@@ -1294,7 +1294,32 @@
             const prefix = String(year).slice(-2);
             const highest = orders.reduce((max, order) => {
                 if (getOrderYear(order) !== year) return max;
-                const match = String(order.orderNumber || '').match(new RegExp('^ORD-' + prefix + '(\\d{3})
+                const match = String(order.orderNumber || '').match(new RegExp('^ORD-' + prefix + '(\\d{3})$'));
+                return match ? Math.max(max, Number(match[1])) : max;
+            }, 0);
+            return highest < 999 ? 'ORD-' + prefix + String(highest + 1).padStart(3, '0') : null;
+        }
+        function ensureOrderNumbers() {
+            const byYear = new Map();
+            [...orders].sort((a, b) => {
+                const dateA = String(a.date || '9999-12-31');
+                const dateB = String(b.date || '9999-12-31');
+                return dateA.localeCompare(dateB) || String(a.id || '').localeCompare(String(b.id || ''));
+            }).forEach(order => {
+                const year = getOrderYear(order);
+                const prefix = String(year).slice(-2);
+                const next = (byYear.get(year) || 0) + 1;
+                if (next > 999) return;
+                const number = 'ORD-' + prefix + String(next).padStart(3, '0');
+                if (order.orderNumber !== number) {
+                    order.orderNumber = number;
+                    orderNumbersNeedSync = true;
+                }
+                byYear.set(year, next);
+            });
+            if (orderNumbersNeedSync) localStorage.setItem('ig_orders', JSON.stringify(orders));
+        }
+        ensureOrderNumbers();
 
         function saveState() {
             try {
