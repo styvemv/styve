@@ -1627,6 +1627,20 @@
             });
         }
 
+        function getOnlineOrderNumber(onlineOrder) {
+            const yearMatch = String(onlineOrder.created_at || onlineOrder.date || '').match(/^(\\d{4})/);
+            const year = yearMatch ? Number(yearMatch[1]) : new Date().getFullYear();
+            const prefix = String(year).slice(-2);
+            const idText = String(onlineOrder.id || '');
+            const existing = String(onlineOrder.order_number || '');
+            const existingMatch = existing.match(/^WEB-\\d{2}(\\d{3})$/);
+            if (existingMatch && existing.startsWith('WEB-' + prefix)) return existing;
+            const numericId = Number(idText);
+            const sequence = Number.isSafeInteger(numericId) && numericId > 0
+                ? numericId % 1000
+                : Array.from(idText).reduce((sum, char) => sum + char.charCodeAt(0), 0) % 1000;
+            return 'WEB-' + prefix + String(sequence || 1).padStart(3, '0');
+        }
         function findLocalOnlineSale(orderId) {
             return orders.find(item => String(item.onlineOrderId || '') === String(orderId));
         }
@@ -1657,7 +1671,7 @@
             return {
                 id: 'WEB-' + String(onlineOrder.id),
                 onlineOrderId: String(onlineOrder.id),
-                orderNumber: onlineOrder.order_number || ('WEB-' + String(onlineOrder.id)),
+                orderNumber: getOnlineOrderNumber(onlineOrder),
                 source: 'Online',
                 date,
                 customerName: onlineOrder.customer_name || 'Website customer',
