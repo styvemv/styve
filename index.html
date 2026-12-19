@@ -1635,7 +1635,8 @@
             const items = sourceItems.map(item => {
                 const product = products.find(p =>
                     String(p.id) === String(item.productId ?? item.product_id ?? item.product ?? '') ||
-                    (!!(item.sku || item.sku_code) && String(p.sku || '').toLowerCase() === String(item.sku || item.sku_code).toLowerCase())
+                    (!!(item.sku || item.sku_code) && String(p.sku || '').toLowerCase() === String(item.sku || item.sku_code).toLowerCase()) ||
+                    (!!(item.name || item.product_name) && String(p.name || '').trim().toLowerCase() === String(item.name || item.product_name).trim().toLowerCase())
                 );
                 return {
                     productId: product ? product.id : (item.productId ?? item.product_id ?? ''),
@@ -1708,6 +1709,7 @@
                 }
                 onlineOrder.status = status;
                 renderOnlineOrders();
+                renderDashboard();
                 const pending = onlineOrders.filter(item => item.status === 'Pending').length;
                 const badge = document.getElementById('online-orders-badge');
                 badge.textContent = pending; badge.classList.toggle('hidden', pending === 0);
