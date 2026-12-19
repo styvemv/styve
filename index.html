@@ -1627,18 +1627,92 @@
             });
         }
 
+        function findLocalOnlineSale(orderId) {
+            return orders.find(item => String(item.onlineOrderId || '') === String(orderId));
+        }
+        function buildLocalOnlineSale(onlineOrder) {
+            const sourceItems = Array.isArray(onlineOrder.items) ? onlineOrder.items : [];
+            const items = sourceItems.map(item => {
+                const product = products.find(p =>
+                    String(p.id) === String(item.productId ?? item.product_id ?? item.product ?? '') ||
+                    (!!(item.sku || item.sku_code) && String(p.sku || '').toLowerCase() === String(item.sku || item.sku_code).toLowerCase())
+                );
+                return {
+                    productId: product ? product.id : (item.productId ?? item.product_id ?? ''),
+                    name: item.name || product?.name || 'Product',
+                    sku: item.sku || item.sku_code || product?.sku || '',
+                    qty: Number(item.qty ?? item.quantity ?? 0),
+                    price: Number(item.price ?? item.unit_price ?? product?.price ?? 0),
+                    cost: Number(item.cost ?? product?.cost ?? 0)
+                };
+            });
+            const missing = items.find(item => !products.some(p => String(p.id) === String(item.productId)));
+            if (!items.length || items.some(item => !Number.isFinite(item.qty) || item.qty <= 0 || !Number.isFinite(item.price) || item.price < 0) || missing) {
+                throw new Error('Cannot mark Delivered: one or more order items could not be matched to Stock & Inventory. Check the product IDs/SKUs first.');
+            }
+            const dateValue = onlineOrder.created_at || onlineOrder.date || new Date().toISOString();
+            const date = String(dateValue).slice(0, 10);
+            const total = Number(onlineOrder.total || items.reduce((sum, item) => sum + item.qty * item.price, 0));
+            return {
+                id: 'WEB-' + String(onlineOrder.id),
+                onlineOrderId: String(onlineOrder.id),
+                orderNumber: onlineOrder.order_number || ('WEB-' + String(onlineOrder.id)),
+                source: 'Online',
+                date,
+                customerName: onlineOrder.customer_name || 'Website customer',
+                customer: onlineOrder.customer_name || 'Website customer',
+                phone: onlineOrder.phone || '',
+                address: onlineOrder.address || '',
+                deliveryType: onlineOrder.delivery_type || 'Address',
+                payment: onlineOrder.payment_method === 'bank_transfer' ? 'Bank transfer' : (onlineOrder.payment_method || 'Online payment'),
+                paymentCurrency: 'MVR',
+                paymentAmount: total,
+                total,
+                items,
+                status: 'Sold'
+            };
+        }
         async function updateOnlineOrderStatus(orderId, status) {
             if (!onlineOrderStatuses.includes(status)) return;
+            const onlineOrder = onlineOrders.find(item => String(item.id) === String(orderId));
+            if (!onlineOrder) { toast('Website order not found.'); return; }
+            const existingSale = findLocalOnlineSale(orderId);
+            let deliveredSale = null;
+            const wasDelivered = onlineOrder.status === 'Delivered';
+            if (status === 'Delivered' && (!existingSale || existingSale.status !== 'Sold')) {
+                try {
+                    deliveredSale = buildLocalOnlineSale(onlineOrder);
+                    const requirements = new Map();
+                    deliveredSale.items.forEach(item => requirements.set(String(item.productId), (requirements.get(String(item.productId)) || 0) + Number(item.qty)));
+                    const shortage = Array.from(requirements.entries()).map(([id, qty]) => ({ product: products.find(p => String(p.id) === id), qty })).find(x => !x.product || Number(x.product.stock || 0) < x.qty);
+                    if (shortage) throw new Error('Not enough stock to deliver this order. ' + (shortage.product?.name || 'A product') + ' has ' + Number(shortage.product?.stock || 0) + ' available.');
+                } catch (error) { toast(error.message || 'Could not prepare delivered order.'); return; }
+            }
             try {
                 await styveCloudRequest('update_online_order_status', { orderId, status });
-                const order = onlineOrders.find(item => item.id === orderId);
-                if (order) order.status = status;
+                if (status === 'Delivered' && deliveredSale) {
+                    if (!applyOrderStock(deliveredSale, -1)) { loadOnlineOrders(); return; }
+                    const savedSale = { ...deliveredSale, status: 'Sold' };
+                    recordSoldOrder(savedSale, true);
+                    const existingIndex = orders.findIndex(item => String(item.onlineOrderId || '') === String(orderId));
+                    if (existingIndex >= 0) orders[existingIndex] = savedSale;
+                    else orders.unshift(savedSale);
+                    refreshAll();
+                } else if (wasDelivered && status !== 'Delivered' && existingSale?.status === 'Sold') {
+                    if (applyOrderStock(existingSale, 1)) {
+                        const reversedSale = { ...existingSale, status: status === 'Cancelled' ? 'Cancelled' : 'Pending' };
+                        recordSoldOrder(reversedSale, false);
+                        orders = orders.map(item => String(item.onlineOrderId || '') === String(orderId) ? reversedSale : item);
+                        refreshAll();
+                    }
+                }
+                onlineOrder.status = status;
                 renderOnlineOrders();
                 const pending = onlineOrders.filter(item => item.status === 'Pending').length;
                 const badge = document.getElementById('online-orders-badge');
                 badge.textContent = pending; badge.classList.toggle('hidden', pending === 0);
                 document.getElementById('online-orders-status').textContent = 'Order status saved successfully.';
-                toast('Website order ' + (order?.order_number || '') + ' updated to ' + status + '.');
+                toast(status === 'Delivered' && deliveredSale ? 'Delivered order recorded as a sale; stock deducted and reports updated.' : 'Website order ' + (onlineOrder.order_number || '') + ' updated to ' + status + '.');
             } catch (error) { toast(error.message || 'Could not update website order.'); loadOnlineOrders(); }
         }
         window.loadOnlineOrders = loadOnlineOrders;
