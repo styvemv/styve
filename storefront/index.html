@@ -14,7 +14,7 @@
   <title>ShopStyve — Everyday care, made easy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
   <style>
     :root{--ink:#202b26;--muted:#778078;--paper:#f8f7f3;--white:#fff;--green:#315b49;--green2:#e9f0e9;--line:#e8e9e2;--gold:#c69b61;--shadow:0 18px 50px rgba(37,53,43,.09)}
     *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font-family:"DM Sans",sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer}.wrap{width:min(1180px,calc(100% - 40px));margin:auto}
@@ -30,12 +30,45 @@
     .overlay{position:fixed;inset:0;background:rgba(19,34,27,.42);z-index:50;display:none;align-items:stretch;justify-content:flex-end}.overlay.open{display:flex}.drawer{background:var(--paper);width:min(470px,100%);height:100%;overflow:auto;padding:25px;box-shadow:-20px 0 50px rgba(0,0,0,.12)}.drawerhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}.drawerhead h2{font:800 24px Manrope;letter-spacing:-.05em;margin:0}.close{border:1px solid var(--line);background:#fff;border-radius:50%;width:36px;height:36px;font-size:18px}.cartline{display:grid;grid-template-columns:58px 1fr auto;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:13px 0}.cartthumb{width:58px;height:58px;border-radius:12px;background:#eef1ea;object-fit:contain}.cartname{font-size:12px;font-weight:700;line-height:1.4}.cartprice{font-size:12px;color:var(--green);font-weight:800;margin-top:5px}.qty{display:flex;align-items:center;gap:8px}.qty button{width:25px;height:25px;border:1px solid var(--line);border-radius:50%;background:#fff}.qty span{font-size:12px;font-weight:700}.subtotal{display:flex;justify-content:space-between;padding:20px 0;font-weight:800}.hint{font-size:11px;color:var(--muted);line-height:1.6}.field{display:grid;gap:6px;margin:13px 0}.field label{font-size:11px;font-weight:800;color:#526158}.field input,.field textarea,.field select{width:100%;border:1px solid #dfe4db;border-radius:12px;background:#fff;padding:12px 13px;color:var(--ink);outline:none}.field textarea{min-height:78px;resize:vertical}.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--green)}.payment{display:grid;grid-template-columns:1fr;gap:8px}.payoption{border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px;text-align:left;font-size:11px;font-weight:700;color:#5c685f}.payoption.active{border-color:var(--green);background:var(--green2);color:var(--green)}.full{width:100%;margin-top:12px}.message{padding:12px 14px;border-radius:12px;background:#edf3ed;color:var(--green);font-size:12px;line-height:1.5;margin:12px 0}.error{background:#fff0ed;color:#9b4b3d}.trackpanel{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px;margin-top:22px}.trackpanel h3{font:800 20px Manrope;margin:0 0 8px}.trackresult{background:#edf3ed;border-radius:14px;padding:15px;margin-top:12px;font-size:12px;line-height:1.6}.statuspill{display:inline-block;background:#d9e8dc;color:#315b49;padding:5px 9px;border-radius:99px;font-weight:800;font-size:10px}
     @media(max-width:900px){.hero-grid{gap:28px}.products{grid-template-columns:repeat(3,minmax(0,1fr))}.product-image{height:190px}}
     @media(max-width:650px){.wrap{width:min(100% - 28px,1180px)}.nav{height:64px}.navlinks{display:none}.brand{font-size:19px}.brand-logo{width:120px;height:40px}.hero{padding:38px 0 35px}.hero-grid{grid-template-columns:1fr;gap:28px}.hero-art{min-height:260px}.hero-bottle{transform:scale(.8)}h1{font-size:43px}.hero p{font-size:14px}.trustrow{display:grid;grid-template-columns:1fr 1fr;gap:14px}.section{padding:44px 0}.section-head{display:block}.section-head p{margin-top:10px}.products{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product{padding:8px;border-radius:16px}.product-image{height:155px}.product h3{font-size:11px;min-height:46px}.price{font-size:13px}.featureband{padding:24px;display:block}.featureband .primary{margin-top:18px}.search{width:100%}.toolbar{align-items:stretch}.filters{flex-wrap:nowrap;overflow:auto;padding-bottom:5px}.chip{white-space:nowrap}.drawer{padding:18px}.footerlinks{width:100%;flex-wrap:wrap}}
+    /* STYVE approved brand identity */
+    :root{--ink:#3b2529;--muted:#806f72;--paper:#fffdfc;--white:#fff;--green:#75101B;--green2:#F7E9ED;--line:#E8DDC9;--gold:#E8DDC9;--shadow:0 18px 50px rgba(117,16,27,.09)}
+    body{font-family:"Montserrat",sans-serif;background:var(--paper)}
+    h1,h2,h3,.brand,.drawerhead h2{font-family:"Playfair Display",serif}
+    .topline{background:#75101B;color:#fff}
+    header{background:rgba(255,253,252,.96);border-bottom-color:#E8DDC9}
+    .brand{flex-direction:column;align-items:flex-start;gap:0;color:#75101B}
+    .brand-logo{width:148px;height:43px}
+    .brand-tagline{font:600 9px/1.3 "Montserrat",sans-serif;letter-spacing:.015em;color:#75101B;margin-top:-2px}
+    .brand-shop{display:none}
+    .navlinks a:hover,.price,.cartprice,.trustitem b,.eyebrow,h1 em{color:#75101B}
+    .primary,.install-btn,.chip.active,.add:hover{background:#75101B;border-color:#75101B;color:#fff}
+    .primary{box-shadow:0 8px 18px rgba(117,16,27,.16)}
+    .primary:hover{background:#5f0d16}
+    .cart-count{background:#75101B}
+    .hero-art{background:#F7E9ED}
+    .hero-art:before,.hero-art:after{border-color:rgba(117,16,27,.13)}
+    .hero-bottle{color:#75101B;background:linear-gradient(110deg,#fff,#F7E9ED);box-shadow:18px 24px 36px rgba(117,16,27,.12)}
+    .eyebrow:before{background:#E8DDC9}
+    .chip.active{color:#fff}
+    .product{border-color:#E8DDC9}
+    .product-image{background:#FCF7F8}
+    .tag{background:#F7E9ED;color:#75101B}
+    .add{background:#F7E9ED;color:#75101B}
+    .featureband{background:#F7E9ED}
+    .featureband p{color:#806f72}
+    footer{background:#75101B;color:#fff}
+    .footertext{color:#f1dfe2}
+    .footerlinks a{color:#fff}
+    .copyright{color:#f1dfe2;border-top-color:rgba(255,255,255,.2)}
+    .trackresult,.message{border-color:#E8DDC9}
+    .statuspill{background:#F7E9ED;color:#75101B}
+    .search:focus,.field input:focus,.field textarea:focus{border-color:#75101B;box-shadow:0 0 0 3px rgba(117,16,27,.08)}
   </style>
 </head>
 <body>
   <div class="topline">Thoughtful essentials for little ones and the whole family</div>
   <header><div class="wrap nav">
-    <a class="brand" href="#" aria-label="ShopStyve home"><span class="brand-shop">shop</span><img class="brand-logo" src="./assets/styve-logo.png" alt="Styve logo"></a>
+    <a class="brand" href="#" aria-label="STYVE home"><img class="brand-logo" src="./assets/styve-logo.png" alt="STYVE logo"><span class="brand-tagline">Your Everyday Skincare Destination.</span></a>
     <nav class="navlinks"><a href="#shop">Shop all</a><a href="#why">Why ShopStyve</a><a href="#track">Track order</a></nav>
     <div class="nav-actions"><button class="iconbtn install-btn" id="install-app" hidden>Install app</button><button class="iconbtn" id="open-cart">Cart <span class="cart-count" id="cart-count">0</span></button></div>
   </div></header>
