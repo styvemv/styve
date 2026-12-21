@@ -49,42 +49,46 @@
         .toast { animation: toastIn .2s ease-out; }
         button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #ec4899; outline-offset: 2px; }
 
-    /* Styve premium dashboard refresh */
-    :root { color-scheme: light; }
-    html, body { background: #f5f6fa !important; color: #20283a !important; font-family: 'Plus Jakarta Sans', sans-serif; }
-    body { min-height: 100vh; }
-    #sidebar { background: #172238 !important; border-color: #25324a !important; box-shadow: 8px 0 28px rgba(20,32,55,.08); }
-    #sidebar .border-slate-800, #sidebar .border-slate-800\/80 { border-color: rgba(255,255,255,.09) !important; }
-    #sidebar .bg-slate-900\/50, #sidebar .bg-slate-800\/50 { background: rgba(255,255,255,.06) !important; }
-    #sidebar .bg-slate-700 { background: rgba(255,255,255,.12) !important; }
-    #sidebar .text-slate-400 { color: #aebbd0 !important; }
-    #sidebar .text-slate-500 { color: #8796ae !important; }
-    #sidebar .text-slate-300 { color: #d8e0ec !important; }
-    #sidebar .nav-item:hover, #sidebar .nav-item.bg-slate-800 { background: rgba(255,255,255,.09) !important; }
-    header { background: rgba(255,255,255,.94) !important; border-color: #e8ebf2 !important; box-shadow: 0 2px 12px rgba(30,42,70,.035); }
-    header #page-title { color: #20283a !important; }
-    header .bg-slate-800 { background: #f0f2f7 !important; color: #344057 !important; border-color: #e2e6ef !important; }
-    main { background: #f5f6fa !important; color: #20283a !important; }
-    main .bg-slate-900, main .bg-slate-950 { background: #fff !important; border-color: #e8ebf2 !important; box-shadow: 0 5px 22px rgba(31,45,75,.045); }
-    main .bg-slate-800, main .bg-slate-800\/60 { background: #f5f7fb !important; }
-    main .border-slate-800, main .border-slate-700, main .border-slate-800\/80 { border-color: #e8ebf2 !important; }
-    main .divide-slate-800 > :not([hidden]) ~ :not([hidden]) { border-color: #edf0f5 !important; }
-    main .text-white { color: #20283a !important; }
-    main .text-slate-100, main .text-slate-200, main .text-slate-300 { color: #344057 !important; }
-    main .text-slate-400 { color: #77839a !important; }
-    main .text-slate-500 { color: #929db0 !important; }
-    main input, main select, main textarea { background: #fff !important; color: #20283a !important; border-color: #dfe4ed !important; }
-    main table thead { color: #758198 !important; }
-    main .shadow-sm { box-shadow: 0 5px 22px rgba(31,45,75,.045) !important; }
-    #toast-container .bg-slate-800, #confirm-modal .bg-slate-900 { background: #172238 !important; color: #fff !important; }
-    button { transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease; }
-    button:active { transform: translateY(1px); }
-    @media (max-width: 640px) {
-      header { padding-left: 1rem !important; padding-right: 1rem !important; }
-      main { padding: 1rem !important; }
-      #sidebar { width: min(18rem, 86vw) !important; }
+    /* STYVE approved brand theme */
+    :root { color-scheme: light; --styve-burgundy:#75101B; --styve-pink:#F7E9ED; --styve-oat:#E8DDC9; --styve-white:#FFFFFF; }
+    html, body { background:var(--styve-pink) !important; color:#30272A !important; font-family:'Plus Jakarta Sans',sans-serif; }
+    body { min-height:100vh; }
+    #sidebar { background:var(--styve-burgundy) !important; border-color:#5E0D16 !important; box-shadow:8px 0 28px rgba(70,10,20,.12); }
+    #sidebar .border-slate-800, #sidebar .border-slate-800\\/80 { border-color:rgba(255,255,255,.16) !important; }
+    #sidebar .bg-slate-900\\/50, #sidebar .bg-slate-800\\/50, #sidebar .bg-slate-700 { background:rgba(255,255,255,.10) !important; }
+    #sidebar .text-slate-400, #sidebar .text-slate-500 { color:#EBD6D9 !important; }
+    #sidebar .text-slate-300 { color:#FFF7F8 !important; }
+    #sidebar .nav-item:hover, #sidebar .nav-item.active, #sidebar .nav-item.bg-slate-800 { background:rgba(255,255,255,.17) !important; color:#FFFFFF !important; box-shadow:inset 3px 0 0 #E8DDC9; }
+    header { background:rgba(255,255,255,.97) !important; border-color:#E8DDC9 !important; box-shadow:0 2px 12px rgba(70,10,20,.045); }
+    header #page-title { color:var(--styve-burgundy) !important; }
+    header .bg-slate-800 { background:var(--styve-pink) !important; color:var(--styve-burgundy) !important; border-color:#E8DDC9 !important; }
+    main { background:#FCF9F8 !important; color:#30272A !important; }
+    main .bg-slate-900, main .bg-slate-950 { background:var(--styve-white) !important; border-color:#EADDE0 !important; box-shadow:0 5px 22px rgba(70,10,20,.045); }
+    main .bg-slate-800, main .bg-slate-800\\/60 { background:#FBF4F5 !important; }
+    main .border-slate-800, main .border-slate-700, main .border-slate-800\\/80 { border-color:#EADDE0 !important; }
+    main .divide-slate-800 > :not([hidden]) ~ :not([hidden]) { border-color:#F0E6E8 !important; }
+    main .text-white { color:#30272A !important; }
+    main .text-slate-100, main .text-slate-200, main .text-slate-300 { color:#514348 !important; }
+    main .text-slate-400 { color:#887A7F !important; }
+    main .text-slate-500 { color:#9C8D92 !important; }
+    main input, main select, main textarea { background:#FFFFFF !important; color:#30272A !important; border-color:#E4D5D9 !important; }
+    main table thead { color:#887A7F !important; }
+    main .shadow-sm { box-shadow:0 5px 22px rgba(70,10,20,.045) !important; }
+    /* Brand primary actions and selected controls */
+    main .bg-pink-600, main .bg-pink-500, main .bg-indigo-500, main .bg-indigo-600, main .bg-amber-500, main .bg-amber-600 { background:var(--styve-burgundy) !important; color:#FFFFFF !important; }
+    main .hover\\:bg-pink-500:hover, main .hover\\:bg-pink-600:hover, main .hover\\:bg-indigo-600:hover, main .hover\\:bg-amber-600:hover { background:#5E0D16 !important; color:#FFFFFF !important; }
+    main .text-pink-400, main .text-pink-500, main .text-pink-600, main .text-indigo-400, main .text-indigo-500 { color:var(--styve-burgundy) !important; }
+    main .bg-pink-50, main .bg-indigo-50 { background:var(--styve-pink) !important; }
+    main .border-pink-200, main .border-indigo-200 { border-color:#D9AEB6 !important; }
+    #toast-container .bg-slate-800, #confirm-modal .bg-slate-900 { background:var(--styve-burgundy) !important; color:#FFFFFF !important; }
+    button { transition:transform .16s ease, box-shadow .16s ease, background-color .16s ease; }
+    button:active { transform:translateY(1px); }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid var(--styve-burgundy); outline-offset:2px; }
+    @media (max-width:640px) {
+      header { padding-left:1rem !important; padding-right:1rem !important; }
+      main { padding:1rem !important; }
+      #sidebar { width:min(18rem,86vw) !important; }
     }
-
     </style>
     <style>
         /* Improve readability while entering product details */
