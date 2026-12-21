@@ -131,7 +131,7 @@ $("open-cart").addEventListener("click",()=>{renderCart();openCart()});$("close-
 $("cart-lines").addEventListener("click",e=>{const browse=e.target.closest("#continue-shopping");if(browse){e.preventDefault();closeCart();$("shop").scrollIntoView({behavior:"smooth",block:"start"});history.replaceState(null,"","#shop");return}const b=e.target.closest("[data-remove]");if(!b)return;state.cart=state.cart.filter(i=>String(i.id)!==String(b.dataset.remove));saveCart();renderProducts();renderCart()});
 $("checkout-area").addEventListener("click",e=>{const b=e.target.closest("[data-payment]");if(b){state.payment=b.dataset.payment;renderCart()}});
 $("checkout-area").addEventListener("submit",e=>{if(e.target.id==="checkout-form")placeOrder(e)});
-$("track-form").addEventListener("submit",trackOrder);$("year").textContent=new Date().getFullYear();
+$("track-form").addEventListener("submit",trackOrder);
 let deferredInstallPrompt=null;
 const installButton=$("install-app");
 window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;installButton.hidden=false;});
